@@ -1,31 +1,152 @@
 /** @vitest-environment jsdom */
 import { createMemoryHistory, MemoryRouter, Route } from '@solidjs/router';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@solidjs/testing-library';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AppDataProvider } from '../app/AppData.tsx';
 import { db } from '../db/database.ts';
 import { importDatabase } from '../db/repository.ts';
+import { generatePlannedSetId, generateSequenceEntryId } from '../domain/generateIds.ts';
 import { previewData } from '../preview/seedPreview.ts';
+import { workoutEditorPreviewId } from '../preview/workoutEditorSample.ts';
 import { TemplateEditPage } from './TemplateEditPage.tsx';
+import { TemplateListPage } from './TemplateListPage.tsx';
 
 beforeEach(async () => {
-    await importDatabase(db, previewData(Date.now()));
+    await importDatabase(db, previewData(Date.now(), true));
 });
-afterEach(cleanup);
+afterEach(async () => {
+    cleanup();
+    vi.unstubAllGlobals();
+    await waitFor(() => expect(window.history.state?.fitnesDialog).toBeUndefined());
+});
 
-function renderWorkout() {
+function renderWorkout(url = '/templates/preview-strength') {
     const history = createMemoryHistory();
-    history.set({ value: '/templates/preview-strength', replace: true });
+    history.set({ value: url, replace: true });
     return render(() => (
         <MemoryRouter history={history} root={(props) => <AppDataProvider>{props.children}</AppDataProvider>}>
+            <Route path="/templates" component={TemplateListPage} />
             <Route path="/templates/:id" component={TemplateEditPage} />
         </MemoryRouter>
     ));
 }
 
+it('pages through the list inside the workout dialog with End beside the arrows', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    renderWorkout(`/templates/${workoutEditorPreviewId}`);
+    const parent = await openWorkoutEditor();
+    const exercises = await openExercises(parent);
+    const next = within(exercises).getByRole('button', { name: 'Next page' });
+    const end = within(exercises).getByRole('button', { name: 'End' });
+    expect(next.closest('footer')).toBe(end.closest('footer'));
+    fireEvent.click(next);
+    expect(within(exercises).queryByRole('article', { name: 'Set 1', exact: true })).toBeNull();
+    fireEvent.click(within(exercises).getByRole('button', { name: 'Previous page' }));
+    fireEvent.click(end);
+    fireEvent.animationEnd(exercises);
+    expect(within(parent).getByRole('textbox', { name: 'Name' })).toBeTruthy();
+    fireEvent.click(within(parent).getByRole('button', { name: 'End' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit workout' })).toBeNull());
+});
+
+it('edits metadata inline and returns from the exercise dialog to the updated summary', async () => {
+    renderWorkout(`/templates/${workoutEditorPreviewId}`);
+    const parent = await openWorkoutEditor();
+    fireEvent.input(within(parent).getByRole('textbox', { name: 'Description' }), { target: { value: 'New notes' } });
+    const summary = within(parent).getByRole('button', { name: 'Edit exercises' });
+    expect(summary.textContent).toContain('RDL\n  1x 10 reps @ 10kg\n  2x 10 reps @ 15kg');
+    expect(summary.textContent).toContain('Wrist curls\n  1x 15 reps @ 10kg\n  2x 21 reps @ 10kg');
+    const exercises = await openExercises(parent);
+    expect(within(exercises).queryByRole('textbox')).toBeNull();
+    const first = within(exercises).getByRole('article', { name: 'Set 1', exact: true });
+    fireEvent.click(within(first).getByRole('button', { name: 'Duplicate' }));
+    fireEvent.click(within(exercises).getByRole('button', { name: 'End' }));
+    fireEvent.animationEnd(exercises);
+    expect(summary.textContent).toContain('RDL\n  2x 10 reps @ 10kg\n  2x 10 reps @ 15kg');
+    await waitFor(async () => {
+        const saved = await db.templates.get(workoutEditorPreviewId);
+        expect(saved?.description).toBe('New notes');
+        expect(saved?.sequence).toHaveLength(17);
+    });
+});
+
+it('summarizes interleaved sets by first exercise appearance and omits rests', async () => {
+    const plan = await db.templates.get(workoutEditorPreviewId);
+    if (!plan) {
+        throw new Error('missing workout fixture');
+    }
+    const [rdlFirst, rdlSecond, rdlThird, wristFirst, wristSecond, wristThird, ...remaining] = plan.sequence;
+    plan.sequence = [
+        wristFirst,
+        rdlFirst,
+        { id: generateSequenceEntryId(), restSeconds: 60 },
+        rdlSecond,
+        wristSecond,
+        rdlThird,
+        wristThird,
+        ...remaining,
+    ];
+    await db.templates.put(plan);
+
+    renderWorkout(`/templates/${workoutEditorPreviewId}`);
+    const parent = await openWorkoutEditor();
+    const summary = within(parent).getByRole('button', { name: 'Edit exercises' });
+    expect(summary.textContent?.split('\n').slice(0, 7)).toEqual([
+        'Wrist curls',
+        '  1x 15 reps @ 10kg',
+        '  2x 21 reps @ 10kg',
+        'RDL',
+        '  1x 10 reps @ 10kg',
+        '  2x 10 reps @ 15kg',
+        'Reverse wrist curl',
+    ]);
+    const exercises = await openExercises(parent);
+    expect(within(exercises).getByRole('article', { name: 'Rest 3' }).textContent).toContain('Rest 60s');
+});
+
+it('keeps sets with different timing or unrounded loads in separate summary rows', async () => {
+    const plan = await db.templates.get(workoutEditorPreviewId);
+    if (!plan) {
+        throw new Error('missing workout fixture');
+    }
+    const timing = { ...plan.sets[2], timing: { prepSeconds: 7 } };
+    const first = structuredClone(plan.sets[0]);
+    first.id = generatePlannedSetId();
+    if (first.prescription.load.kind !== 'external') {
+        throw new Error('missing external load in the workout fixture');
+    }
+    first.prescription.load.weight.value += 0.001;
+    plan.sets[2] = timing;
+    plan.sets.push(first);
+    plan.sequence.push({ id: generateSequenceEntryId(), plannedSetId: first.id });
+    await db.templates.put(plan);
+
+    renderWorkout(`/templates/${workoutEditorPreviewId}`);
+    const parent = await openWorkoutEditor();
+    const summary = within(parent).getByRole('button', { name: 'Edit exercises' });
+    const rows = summary.textContent?.split('\n').slice(1, 5) ?? [];
+    expect(rows).toHaveLength(4);
+    expect(rows.every((row) => row.startsWith('  1x 10 reps @ '))).toBe(true);
+    expect(new Set(rows).size).toBe(4);
+});
+
+async function openWorkoutEditor(): Promise<HTMLElement> {
+    const dialog = await screen.findByRole('dialog', { name: 'Edit workout' });
+    fireEvent.animationEnd(dialog);
+    return dialog;
+}
+
+async function openExercises(parent?: HTMLElement): Promise<HTMLElement> {
+    const editor = parent ?? (await openWorkoutEditor());
+    fireEvent.click(within(editor).getByRole('button', { name: 'Edit exercises' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Exercises', exact: true });
+    fireEvent.animationEnd(dialog);
+    return dialog;
+}
+
 async function openAdd() {
-    await screen.findByRole('heading', { name: 'Strength A' });
-    fireEvent.click(screen.getByRole('button', { name: 'Add', exact: true }));
+    const exercises = await openExercises();
+    fireEvent.click(within(exercises).getByRole('button', { name: 'Add', exact: true }));
     const dialog = await screen.findByRole('dialog', { name: 'Add set' });
     fireEvent.animationEnd(dialog);
     return dialog;
@@ -35,7 +156,7 @@ it('keeps Add as a bounded draft over the workout and cancels without adding a s
     renderWorkout();
     const before = await db.templates.get('preview-strength');
     const dialog = await openAdd();
-    expect(screen.getByRole('heading', { name: 'Strength A' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Exercises', exact: true })).toBeTruthy();
     expect(within(dialog).queryByRole('navigation')).toBeNull();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel', exact: true }));
     fireEvent.animationEnd(dialog);
@@ -66,7 +187,7 @@ it('adds the chosen exercise and prescription only on Add', async () => {
 
 it('moves a set directly with dedicated arrows and keeps all its actions on the row', async () => {
     renderWorkout();
-    await screen.findByRole('heading', { name: 'Strength A' });
+    await openExercises();
     const before = await db.templates.get('preview-strength');
     const row = within(screen.getByRole('article', { name: 'Set 1', exact: true }));
     expect(row.queryByRole('button', { name: 'More', exact: true })).toBeNull();
@@ -85,7 +206,7 @@ it('moves a set directly with dedicated arrows and keeps all its actions on the 
 
 it('duplicates and deletes directly from the set row while retaining confirmation', async () => {
     renderWorkout();
-    await screen.findByRole('heading', { name: 'Strength A' });
+    await openExercises();
     const count = (await db.templates.get('preview-strength'))?.sequence.length ?? 0;
     fireEvent.click(
         within(screen.getByRole('article', { name: 'Set 1', exact: true })).getByRole('button', {
@@ -127,6 +248,7 @@ it('edits sparse timing on each set with exercise defaults prefilled and no Timi
     await db.templates.put(plan);
     await db.exercises.update(exercise.id, { timing: exercise.timing });
     renderWorkout();
+    const exercises = await openExercises();
     const row = await screen.findByRole('article', { name: 'Set 1', exact: true });
     fireEvent.click(within(row).getByRole('button', { name: 'Edit', exact: true }));
     const dialog = await screen.findByRole('dialog', { name: 'Edit planned set' });
@@ -145,7 +267,12 @@ it('edits sparse timing on each set with exercise defaults prefilled and no Timi
     );
     fireEvent.click(within(dialog).getByRole('button', { name: 'End', exact: true }));
     fireEvent.animationEnd(dialog);
-    fireEvent.click(screen.getByRole('button', { name: 'More', exact: true }));
+    fireEvent.click(within(exercises).getByRole('button', { name: 'End', exact: true }));
+    fireEvent.animationEnd(exercises);
+    const title = screen.getByRole('heading', { name: 'Edit workout' });
+    const header = title.closest('header');
+    expect(header).toBeTruthy();
+    fireEvent.click(within(header as HTMLElement).getByRole('button', { name: 'More', exact: true }));
     const menu = await screen.findByRole('dialog', { name: 'Workout actions' });
     fireEvent.animationEnd(menu);
     expect(within(menu).queryByRole('button', { name: 'Timing', exact: true })).toBeNull();
@@ -159,6 +286,7 @@ it('shows current exercise defaults rather than stale timing embedded in the wor
     plan.exercises[0].timing = { prepSeconds: 7, secondsPerRep: 2 };
     await db.templates.put(plan);
     renderWorkout();
+    await openExercises();
     const row = await screen.findByRole('article', { name: 'Set 1', exact: true });
     fireEvent.click(within(row).getByRole('button', { name: 'Edit', exact: true }));
     const dialog = await screen.findByRole('dialog', { name: 'Edit planned set' });
@@ -186,7 +314,11 @@ it('closes a nested chooser on Back, then the set dialog beneath it', async () =
     window.history.back();
     await waitFor(() => expect(dialog.dataset.phase).toBe('closing'));
     fireEvent.animationEnd(dialog);
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Strength A' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Add set' })).toBeNull();
+    const exercises = screen.getByRole('dialog', { name: 'Exercises', exact: true });
+    window.history.back();
+    await waitFor(() => expect(exercises.dataset.phase).toBe('closing'));
+    fireEvent.animationEnd(exercises);
+    expect(screen.getByRole('dialog', { name: 'Edit workout' })).toBeTruthy();
     expect(await db.templates.get('preview-strength')).toEqual(before);
 });

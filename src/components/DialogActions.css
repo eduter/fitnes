@@ -9,3 +9,11 @@
 .nes-dialog-actions > :last-child {
     margin-inline-start: auto;
 }
+
+.nes-dialog-actions__touch-end > .nes-button__label {
+    align-items: center;
+    justify-content: end;
+    min-block-size: 32px;
+    min-inline-size: 40px;
+    touch-action: none;
+}

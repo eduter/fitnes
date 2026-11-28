@@ -16,6 +16,7 @@ let nextId = 0;
 let nextToken = 0;
 let listening = false;
 let consumingPlaceholder = false;
+let pendingNavigation: (() => void) | undefined;
 let activeToken: number | undefined;
 const stack: OpenDialog[] = [];
 
@@ -50,6 +51,11 @@ function handlePopState(): void {
         if (anyOpen()) {
             pushPlaceholder();
         }
+        if (pendingNavigation) {
+            // Let the router finish its own popstate handling before replacing the restored entry.
+            queueMicrotask(pendingNavigation);
+            pendingNavigation = undefined;
+        }
         return;
     }
     if (activeToken === undefined || currentToken() === activeToken) {
@@ -71,6 +77,15 @@ function listen(): void {
         listening = true;
         window.addEventListener('popstate', handlePopState);
     }
+}
+
+/** Run route changes after any Back traversal that was queued to remove a dialog entry. */
+function afterDialogHistorySettles(navigate: () => void): void {
+    if (consumingPlaceholder) {
+        pendingNavigation = navigate;
+        return;
+    }
+    navigate();
 }
 
 /**
@@ -128,4 +143,4 @@ function useDialogHistory(options: DialogHistoryOptions): void {
     });
 }
 
-export { useDialogHistory };
+export { afterDialogHistorySettles, useDialogHistory };

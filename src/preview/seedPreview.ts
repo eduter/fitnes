@@ -14,6 +14,7 @@ import {
 import { draftResultFromPrescription } from '../domain/recordSession.ts';
 import { createSessionFromTemplate } from '../domain/session.ts';
 import type { WorkoutTemplate } from '../domain/workoutTemplate.ts';
+import { workoutEditorSample } from './workoutEditorSample.ts';
 
 const seedKey = 'fitnes-preview-seeded-v1';
 const day = 86_400_000;
@@ -29,13 +30,13 @@ async function seedPreview(db: FitnesDB): Promise<void> {
         if (counts.some((count) => count > 0)) {
             return;
         }
-        await importDatabase(db, previewData(Date.now()));
+        await importDatabase(db, previewData(Date.now(), true));
     });
     localStorage.setItem(seedKey, 'true');
 }
 
 /** Representative data covers external loads, bodyweight, per-side reps and timed sets. */
-function previewData(now: number): DataExport {
+function previewData(now: number, includeWorkoutEditor = false): DataExport {
     const templates = [
         previewTemplate('strength', 'Strength A', 'Rows, pull-ups and core', [bentOverRow, pullUp, plank]),
         previewTemplate('full-body', 'Full body', 'A quick all-round session', [
@@ -71,10 +72,15 @@ function previewData(now: number): DataExport {
         return session;
     });
 
+    const editorSample = includeWorkoutEditor ? workoutEditorSample() : undefined;
+    const exercises = new Map(
+        [...exampleExercises, ...(editorSample?.exercises ?? [])].map((exercise) => [exercise.id, exercise])
+    );
+
     return {
         schemaVersion: 1,
-        exercises: structuredClone(exampleExercises),
-        templates,
+        exercises: structuredClone([...exercises.values()]),
+        templates: editorSample ? [...templates, editorSample] : templates,
         sessions,
         bodyweightMeasurements,
     };

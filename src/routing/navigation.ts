@@ -16,6 +16,10 @@ const TAB_ROUTES: Record<TabId, string> = {
 
 const WORKOUT_PICKER_ROUTE = '/workouts';
 
+interface WorkoutEditorState {
+    workoutListDistance: number;
+}
+
 function workoutPath(id: string): string {
     return `/templates/${id}`;
 }
@@ -32,6 +36,15 @@ function pathIsUnder(path: string, route: string): boolean {
 /** Route-aware navigation helpers that keep the app's history rules in one place. */
 function useAppNavigate() {
     const navigate = useNavigate();
+    const location = useLocation<WorkoutEditorState>();
+
+    function pushWorkoutEditor(path: string): void {
+        // Keep the existing Workouts entry as the editor's dismissal target, including after Duplicate.
+        const fromList = pathWithinBase(location.pathname, basePath).replace(/\/$/, '') === TAB_ROUTES.templates;
+        const distance = location.state?.workoutListDistance;
+        const state = fromList ? { workoutListDistance: 1 } : distance && { workoutListDistance: distance + 1 };
+        navigate(path, { state });
+    }
 
     return {
         toTab(tab: TabId): void {
@@ -42,17 +55,26 @@ function useAppNavigate() {
             navigate(WORKOUT_PICKER_ROUTE);
         },
         toWorkoutsList(): void {
-            navigate(TAB_ROUTES.templates, { replace: true });
+            const distance = location.state?.workoutListDistance;
+            if (distance) {
+                navigate(-distance);
+            } else {
+                navigate(TAB_ROUTES.templates, { replace: true });
+            }
         },
         toWorkout(id: string): void {
-            navigate(workoutPath(id));
+            pushWorkoutEditor(workoutPath(id));
         },
         toNewWorkout(): void {
-            navigate('/templates/new');
+            pushWorkoutEditor('/templates/new');
         },
         replaceWorkout(id: string): void {
             // The create route must not stay under the saved workout, or Back reopens it.
-            navigate(workoutPath(id), { replace: true });
+            const distance = location.state?.workoutListDistance;
+            navigate(workoutPath(id), {
+                replace: true,
+                state: distance ? { workoutListDistance: distance } : undefined,
+            });
         },
         toStartSession(templateId: string): void {
             navigate(`/sessions/start/${templateId}`);

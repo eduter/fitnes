@@ -26,7 +26,7 @@ Import controls from `src/components/Controls/index.ts`.
 | PageTitle / DialogTitle / SectionHeading | Page, editor, and field-group hierarchy | Copper passive text: 32px page title, 16px uppercase dialog title, 16px sentence-case section heading with vertical space. Typography.css is the single style owner. Use semantic h1/h2/h3; item titles remain normal 16px. |
 | DialogActions | Editor footer | Cancel (or No) at left, positive action at right. End alone at right for already-persisted edits. Central copy in dialogActionCopy; no per-screen synonyms. |
 | MoveButton | Reorder an item | Dedicated 16×16 shaft arrow and destination bar. Gold icon with an accessible Move … up/down verb. Disabled at list boundaries. Never reuse it for increments, pagination or navigation; those retain their existing glyphs. |
-| Button | Actions such as Edit, Delete, Duplicate, Record, End | Gold uppercase text, no chevron. `onPress` provides immediate primary press plus keyboard activation. Native disabled semantics. Pointer input belongs only to visible text/icons; layout space stays passive. |
+| Button | Actions such as Edit, Delete, Duplicate, Record, End | Gold uppercase text, no chevron. `onPress` provides immediate primary press plus keyboard activation. Native disabled semantics. See the touch target rules below. |
 | OptionPicker | One choice, including On/Off | A framed field sized to the widest option/legend. Value opens an anchored options-only window below, flipping above if needed. Selecting applies/closes; outside/Escape closes without selecting. Values and options preserve caller casing. There is no layout variant. |
 | MultiPicker | Multiple memberships | Full-width framed summary (two names then +N, or None), with two lines reserved so memberships never resize the field. Values align at the top; the summary button has no opaque fill over the border. Options stay open on toggle. A reserved check appears immediately after each label; text never shifts. End is separated at the bottom right. Membership changes apply immediately; End/outside only close. |
 | Spinner / NumberPad | Quantities, reps, sets, load | Framed fixed-mask value and compact symmetric day-style arrows. Value opens a keyboard-free numeric pad containing digits/keys only, no visible header, and End. Back erases a digit; it is not window navigation. Changes are immediate; End only closes. |
@@ -36,7 +36,7 @@ Import controls from `src/components/Controls/index.ts`.
 | TextArea | Notes / multiline entry | Put directly on the page or editor, with an appropriate `rows` bound. Native editing/keyboard on deliberate interaction. Do not add a Notes action that opens an extra nested dialog by default. A future truncated-copy/ellipsis editor requires a concrete need and owner review; it is not a second current component variant. |
 | Popover | Choice lists, bounded editors, child windows | Fixed opaque frame inside a stepped overflow viewport, anchor clamping and modal stack. Only top window is interactive. Outside/Escape/browser Back closes it and restores parent focus; Back dismisses the top window rather than leaving the page. Default focus is the dialog surface, never the first text input. Explicit safe-control initial focus is supported for choice/number selection. |
 | ConfirmDialog | Destructive confirmation | Message with Yes / No. Only Yes invokes the action. Outside/Escape cancels. Subject is snapshotted at opening and retained through closing. |
-| PagedWindow | Page-level lists that do not fit available height | Footer arrows close to fixed-width page numbers; up/down swipe for next/previous. One brief black redraw (skipped for reduced motion). Never inside a Popover or other dialog; this is checked at runtime. |
+| PagedWindow | Page-level lists and the full-screen workout Exercises dialog | Footer arrows close to fixed-width page numbers; up/down swipe for next/previous. One brief black redraw (skipped for reduced motion). The Exercises dialog opts in and puts End at the right of the same footer. Bounded dialogs cannot paginate. |
 | SteelPanel / BottomTabs | Adopted top-level art/navigation | Separate material assets under their existing component directories. Do not replace the plain field/window frame with SteelPanel everywhere. Full app compositions still need review/proof. |
 
 ## Composition rules
@@ -55,8 +55,9 @@ Import controls from `src/components/Controls/index.ts`.
   SteelPanel uses fixed 8×8 corners and repeated 8×8 straight-edge tiles, with no
   stretching of the frame artwork.
 - Action buttons size to their text and use a single verb where its meaning is
-  clear. Only the visible label/icon receives pointer input; never turn black
-  padding, a flex row or an item's background into an action target.
+  clear. Give pagination arrows and the full-screen workout dialogs' End buttons
+  larger touch targets. Keep pointer input on the visible label or icon for other
+  action buttons and leave row backgrounds passive.
 - Page titles use 32px copper type, item names and body copy use 16px type, and
   actions use 16px gold uppercase type. Separate list rows with a thin steel rule.
   The FitNES wordmark appears on Home only. The workout library is called
@@ -64,9 +65,14 @@ Import controls from `src/components/Controls/index.ts`.
 - A popup choice menu contains only options. Multi-choice adds End at the bottom
   right. Numeric pads have no visible header and close with End. Signed load fields include a sign key beside the digit slots; other quantities stay nonnegative. Keep accessible
   names even when decorative headers are absent.
-- Use current-state summaries and short Edit/Delete/Duplicate actions. Edit
-  opens one bounded form; do not paginate a modal. Put common fields together.
-  Secondary choices/numeric pads may overlay that form as a child window.
+- Use current-state summaries and short Edit/Delete/Duplicate actions. Keep common
+  fields together in their editor. The saved-workout dialog puts More in the header
+  and the name, description, and gold exercise summary below. List each exercise
+  once in first-appearance order and count matching sets under its name. The
+  dialog and summary fit their content up to the available screen height. If more
+  summary rows remain, the last visible row reads `... more`. Tapping the summary opens
+  the full-screen paginated Exercises dialog. Secondary choices and numeric pads
+  can overlay their owning editor as a bounded child window.
 - Do not automatically focus input/textarea fields when a form opens. That opens
   the phone keyboard and displaces useful controls. Default dialog-surface focus
   preserves keyboard access without invoking text entry. A user may explicitly
@@ -171,7 +177,7 @@ constraints. Window borders use native PNG corners and repeated edge strips;
 long stretched border-image edges corrupt their paint under Chromium zoom.
 Scroll only the inner form, without repositioning its frame on its
 own scroll events. Viewport/ancestor changes still reposition nested windows.
-Stacked parent windows retain their frame and footer throughout child animations. Pagination belongs only to the underlying page.
+Stacked parent windows retain their frame and footer throughout child animations.
 
 MoveButton's shaft arrow points toward a destination bar. It means reorder,
 whereas the small filled spinner triangles mean increment/decrement. Workout

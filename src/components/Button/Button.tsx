@@ -5,7 +5,15 @@ import './Button.css';
 
 /** A native button with immediate primary-press activation and keyboard click support. */
 function Button(props: ButtonProps): JSX.Element {
-    const [local, rest] = splitProps(props, ['children', 'class', 'classList', 'onPress', 'variant', 'type']);
+    const [local, rest] = splitProps(props, [
+        'children',
+        'class',
+        'classList',
+        'onPress',
+        'variant',
+        'type',
+        'pressOnClick',
+    ]);
     return (
         <button
             {...rest}
@@ -14,6 +22,7 @@ function Button(props: ButtonProps): JSX.Element {
             data-variant={local.variant ?? 'action'}
             onPointerDown={(event) => {
                 if (
+                    local.pressOnClick ||
                     event.currentTarget.matches(':disabled') ||
                     !event.isPrimary ||
                     event.button !== 0 ||
@@ -25,7 +34,13 @@ function Button(props: ButtonProps): JSX.Element {
                 local.onPress?.(event);
             }}
             onClick={(event) => {
-                if (!event.currentTarget.matches(':disabled') && event.detail === 0) {
+                if (
+                    !event.currentTarget.matches(':disabled') &&
+                    (event.detail === 0 ||
+                        (local.pressOnClick &&
+                            event.target instanceof Element &&
+                            event.target.closest('.nes-button__label')))
+                ) {
                     local.onPress?.(event);
                 }
             }}
@@ -39,6 +54,8 @@ function Button(props: ButtonProps): JSX.Element {
 interface ButtonProps extends Omit<JSX.ButtonHTMLAttributes<HTMLButtonElement>, 'onClick' | 'onPointerDown'> {
     onPress?: JSX.EventHandler<HTMLButtonElement, PointerEvent | MouseEvent>;
     variant?: 'action' | 'plain';
+    /** Allow a scroll gesture to finish before activating a scrollable field. */
+    pressOnClick?: boolean;
 }
 
 export type { ButtonProps };

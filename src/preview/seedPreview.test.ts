@@ -3,6 +3,7 @@ import { FitnesDB } from '../db/database.ts';
 import { parseDataExport } from '../domain/dataExport.ts';
 import { exampleExercises } from '../domain/examples.ts';
 import { previewData, seedPreview } from './seedPreview.ts';
+import { workoutEditorPreviewId } from './workoutEditorSample.ts';
 
 const storage = new Map<string, string>();
 vi.stubGlobal('localStorage', {
@@ -17,16 +18,19 @@ afterEach(async () => {
 
 describe('preview data', () => {
     it('passes the same validation used by imports and session logging', () => {
-        const data = previewData(Date.now());
+        const data = previewData(Date.now(), true);
         expect(parseDataExport(data)).toEqual({ ok: true, value: data });
-        expect(data.templates).toHaveLength(3);
+        expect(data.templates).toHaveLength(4);
         expect(data.sessions).toHaveLength(4);
+        const editorSample = data.templates.find(({ id }) => id === workoutEditorPreviewId);
+        expect(editorSample?.exercises).toHaveLength(12);
+        expect(editorSample?.sequence).toHaveLength(16);
     });
 
     it('seeds an empty preview once and does not restore readings the user deleted', async () => {
         await db.open();
         await seedPreview(db);
-        expect(await db.templates.count()).toBe(3);
+        expect(await db.templates.count()).toBe(4);
         await db.bodyweightMeasurements.clear();
         await seedPreview(db);
         expect(await db.bodyweightMeasurements.count()).toBe(0);

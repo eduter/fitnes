@@ -26,10 +26,8 @@ the application integration in this branch.
 - [ ] Review native Android refresh behavior on a real device. Page one permits
   refresh; later pages use downward swipes for previous-page navigation.
 
-Inline expansion and modal pagination are prohibited. Common edit fields and
-notes belong together in a bounded form. Import/export workflow polish remains
-lower priority; preserving real data is still a prerequisite to persistence or
-deployment changes.
+Import/export workflow polish remains lower priority. Preserve real data when
+changing persistence or replacing a deployment.
 
 ## Integration order
 
