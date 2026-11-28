@@ -5,17 +5,7 @@ import { workoutEditorPreviewId } from '../src/preview/workoutEditorSample.ts';
 test.use({ hasTouch: true, isMobile: true, deviceScaleFactor: 3, serviceWorkers: 'block' });
 
 test('workout footer accepts off-glyph taps and End waits for child dialog history', async ({ page }) => {
-    await page.goto('/data');
-    await page.locator('input[type="file"]').setInputFiles({
-        name: 'workout.json',
-        mimeType: 'application/json',
-        buffer: Buffer.from(JSON.stringify(previewData(Date.now(), true))),
-    });
-    await expect(page.getByText(/^Loaded workout.json/)).toBeVisible();
-    await page.getByRole('button', { name: 'Replace all local data' }).locator('.nes-button__label').tap();
-    const confirmation = openDialog(page, /^Replace ALL local data/);
-    await confirmation.getByRole('button', { name: 'Yes' }).locator('.nes-button__label').tap();
-    await expect(page.getByText(/^Replaced local data/)).toBeVisible();
+    await importWorkouts(page);
 
     await page.goto(`/templates/${workoutEditorPreviewId}`);
     const editor = openDialog(page, 'Edit workout');
@@ -77,6 +67,38 @@ test('workout footer accepts off-glyph taps and End waits for child dialog histo
     await expect(page.getByRole('dialog', { name: 'Edit workout' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Workouts' })).toBeVisible();
 });
+
+test('End returns to the existing Workouts history entry', async ({ page }) => {
+    await importWorkouts(page);
+    await page.goto('/templates');
+    await page
+        .getByRole('article')
+        .filter({ has: page.getByRole('heading', { name: 'Strength A' }) })
+        .getByRole('button', { name: 'Edit' })
+        .locator('.nes-button__label')
+        .tap();
+    const editor = openDialog(page, 'Edit workout');
+    await tapCorner(page, editor.getByRole('button', { name: 'End' }));
+    await expect(page).toHaveURL(/\/templates$/);
+    await expect(page.getByRole('dialog', { name: 'Edit workout' })).toHaveCount(0);
+
+    await page.evaluate(() => history.back());
+    await expect(page).toHaveURL(/\/data$/);
+});
+
+async function importWorkouts(page: Page): Promise<void> {
+    await page.goto('/data');
+    await page.locator('input[type="file"]').setInputFiles({
+        name: 'workout.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(previewData(Date.now(), true))),
+    });
+    await expect(page.getByText(/^Loaded workout.json/)).toBeVisible();
+    await page.getByRole('button', { name: 'Replace all local data' }).locator('.nes-button__label').tap();
+    const confirmation = openDialog(page, /^Replace ALL local data/);
+    await confirmation.getByRole('button', { name: 'Yes' }).locator('.nes-button__label').tap();
+    await expect(page.getByText(/^Replaced local data/)).toBeVisible();
+}
 
 function openDialog(page: Page, name: string | RegExp): Locator {
     return page.getByRole('dialog', { name, exact: true }).and(page.locator('[data-phase="open"]'));
