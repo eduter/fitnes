@@ -9,8 +9,10 @@ import type { TrackingTiming } from '../../domain/trackingTiming.ts';
 import type { ValidationIssue } from '../../domain/validation.ts';
 import type { PlannedSet, WorkoutTemplate } from '../../domain/workoutTemplate.ts';
 import { withExecutionTiming } from '../../domain/workoutTiming.ts';
+import type { WorkoutEditorLayout } from '../../preview/workoutEditorPreview.ts';
 import {
     Button,
+    type ButtonProps,
     ConfirmDialog,
     DialogActions,
     DialogTitle,
@@ -26,6 +28,8 @@ import { PrescriptionFields } from '../prescription/PrescriptionFields.tsx';
 import { TimingFields } from '../session/TimingFields.tsx';
 import { ValidationErrors } from '../ValidationErrors.tsx';
 import { prescriptionSummary } from './prescriptionSummary.ts';
+import { WorkoutExerciseSummary } from './WorkoutExerciseSummary.tsx';
+import './TemplateForm.css';
 
 interface TemplateFormProps {
     value: WorkoutTemplate;
@@ -35,6 +39,7 @@ interface TemplateFormProps {
     onDuplicate?: () => void;
     onDelete?: () => void;
     duplicating?: boolean;
+    dialog?: { layout: WorkoutEditorLayout; onEnd: () => void };
 }
 
 /** Edit a template's metadata, planned sets, and execution sequence. */
@@ -46,8 +51,10 @@ function TemplateForm(props: TemplateFormProps): JSX.Element {
     const [deleting, setDeleting] = createSignal<number>();
     const [moreOpen, setMoreOpen] = createSignal(false);
     const [restEditing, setRestEditing] = createSignal<string>();
+    const [exercisesOpen, setExercisesOpen] = createSignal(false);
     let moreTrigger: HTMLElement | undefined;
     let trigger: HTMLElement | undefined;
+    let summaryTrigger: HTMLElement | undefined;
     const selectedSet = () => props.value.sets.find((set) => set.id === editing());
     const selected = () => {
         const set = selectedSet();
@@ -181,104 +188,179 @@ function TemplateForm(props: TemplateFormProps): JSX.Element {
         props.onChange(props.value, result.errors);
     }
 
-    return (
-        <div class="template-form">
-            <div class="button-row">
-                <Button
-                    onPress={(event) => {
-                        trigger = event.currentTarget;
-                        setMetadataOpen(true);
-                    }}
-                >
-                    Details
-                </Button>
-                <AddSetControl catalog={props.catalog} onAdd={addSet} />
-                <Button
-                    onPress={() =>
-                        rebuild({
-                            sequence: [...props.value.sequence, { id: generateSequenceEntryId(), restSeconds: 60 }],
-                        })
+    const showMore: NonNullable<ButtonProps['onPress']> = (event) => {
+        moreTrigger = event.currentTarget;
+        setMoreOpen(true);
+    };
+
+    function MetadataFields(): JSX.Element {
+        return (
+            <>
+                <TextField label="Name" value={props.value.name} required onChange={(name) => rebuild({ name })} />
+                <TextAreaField
+                    label="Description"
+                    value={props.value.description ?? ''}
+                    onChange={(description) => rebuild({ description })}
+                />
+            </>
+        );
+    }
+
+    function ExerciseList(): JSX.Element {
+        const listOnly = () => props.dialog?.layout === 'summary';
+        return (
+            <div class="template-form" classList={{ 'template-form--dialog': !!props.dialog }}>
+                <div class="button-row">
+                    <Show when={!listOnly()}>
+                        <Button
+                            onPress={(event) => {
+                                trigger = event.currentTarget;
+                                setMetadataOpen(true);
+                            }}
+                        >
+                            Details
+                        </Button>
+                    </Show>
+                    <AddSetControl catalog={props.catalog} onAdd={addSet} />
+                    <Button
+                        onPress={() =>
+                            rebuild({
+                                sequence: [...props.value.sequence, { id: generateSequenceEntryId(), restSeconds: 60 }],
+                            })
+                        }
+                    >
+                        Add rest
+                    </Button>
+                    <Show when={!listOnly()}>
+                        <Button onPress={showMore}>More</Button>
+                    </Show>
+                </div>
+                <ValidationErrors errors={props.errors} />
+                <Show when={!listOnly()}>
+                    <SectionHeading>{props.dialog ? 'Exercises' : 'Sequence'}</SectionHeading>
+                </Show>
+                <PagedList
+                    label={`${listOnly() ? 'Workout exercises' : props.dialog ? 'Exercises' : 'Sets'} in ${props.value.id}`}
+                    items={props.value.sequence.map((entry) => entry.id)}
+                    rowHeight={props.dialog ? 56 : 64}
+                    empty="No sets. Add an exercise to begin."
+                    dialogActions={
+                        props.dialog && (
+                            <DialogActions
+                                kind="end"
+                                pressOnClick
+                                onConfirm={() => (listOnly() ? setExercisesOpen(false) : props.dialog?.onEnd())}
+                            />
+                        )
                     }
                 >
-                    Add rest
-                </Button>
-                <Button
-                    onPress={(event) => {
-                        moreTrigger = event.currentTarget;
-                        setMoreOpen(true);
+                    {(id) => {
+                        const entry = () => props.value.sequence.find((item) => item.id === id);
+                        const index = () => props.value.sequence.findIndex((item) => item.id === id);
+                        const set = () => props.value.sets.find((candidate) => candidate.id === entry()?.plannedSetId);
+                        const exercise = () =>
+                            props.value.exercises.find((candidate) => candidate.id === set()?.exerciseId);
+                        return (
+                            <article
+                                classList={{ 'template-set--indented': !!props.dialog }}
+                                aria-label={`${entry()?.restSeconds !== undefined ? 'Rest' : 'Set'} ${index() + 1}`}
+                            >
+                                <Show when={props.dialog}>
+                                    <span class="template-set__number" aria-hidden="true">
+                                        {index() + 1}.
+                                    </span>
+                                </Show>
+                                <p>
+                                    <Show when={!props.dialog}>{index() + 1}. </Show>
+                                    {entry()?.restSeconds !== undefined
+                                        ? `Rest ${entry()?.restSeconds}s`
+                                        : (exercise()?.name ?? 'Unknown exercise')}
+                                </p>
+                                <p class="muted">
+                                    {(() => {
+                                        const item = set();
+                                        return item ? prescriptionSummary(item.prescription, app.massUnit()) : '';
+                                    })()}
+                                </p>
+                                <div class="button-row set-actions">
+                                    <Button
+                                        onPress={(event) => {
+                                            trigger = event.currentTarget;
+                                            if (entry()?.restSeconds !== undefined) {
+                                                setRestEditing(entry()?.id);
+                                            } else {
+                                                setEditing(entry()?.plannedSetId);
+                                                setEditorOpen(true);
+                                            }
+                                        }}
+                                    >
+                                        Edit
+                                    </Button>
+                                    <Button onPress={() => duplicateOccurrence(index())}>Duplicate</Button>
+                                    <Button
+                                        onPress={(event) => {
+                                            trigger = event.currentTarget;
+                                            setDeleting(index());
+                                        }}
+                                    >
+                                        Delete
+                                    </Button>
+                                    <MoveButton
+                                        label={`Move ${entry()?.restSeconds !== undefined ? 'rest' : 'set'} ${index() + 1} up`}
+                                        direction="up"
+                                        disabled={index() === 0}
+                                        onPress={() => moveOccurrence(index(), -1)}
+                                    />
+                                    <MoveButton
+                                        label={`Move ${entry()?.restSeconds !== undefined ? 'rest' : 'set'} ${index() + 1} down`}
+                                        direction="down"
+                                        disabled={index() === props.value.sequence.length - 1}
+                                        onPress={() => moveOccurrence(index(), 1)}
+                                    />
+                                </div>
+                            </article>
+                        );
                     }}
-                >
-                    More
-                </Button>
+                </PagedList>
             </div>
-            <ValidationErrors errors={props.errors} />
-            <SectionHeading>Sequence</SectionHeading>
-            <PagedList
-                label={`Sets in ${props.value.id}`}
-                items={props.value.sequence.map((entry) => entry.id)}
-                rowHeight={64}
-                empty="No sets. Add an exercise to begin."
-            >
-                {(id) => {
-                    const entry = () => props.value.sequence.find((item) => item.id === id);
-                    const index = () => props.value.sequence.findIndex((item) => item.id === id);
-                    const set = () => props.value.sets.find((candidate) => candidate.id === entry()?.plannedSetId);
-                    const exercise = () =>
-                        props.value.exercises.find((candidate) => candidate.id === set()?.exerciseId);
-                    return (
-                        <article aria-label={`${entry()?.restSeconds !== undefined ? 'Rest' : 'Set'} ${index() + 1}`}>
-                            <p>
-                                {index() + 1}.{' '}
-                                {entry()?.restSeconds !== undefined
-                                    ? `Rest ${entry()?.restSeconds}s`
-                                    : (exercise()?.name ?? 'Unknown exercise')}
-                            </p>
-                            <p class="muted">
-                                {(() => {
-                                    const item = set();
-                                    return item ? prescriptionSummary(item.prescription, app.massUnit()) : '';
-                                })()}
-                            </p>
-                            <div class="button-row set-actions">
-                                <Button
-                                    onPress={(event) => {
-                                        trigger = event.currentTarget;
-                                        if (entry()?.restSeconds !== undefined) {
-                                            setRestEditing(entry()?.id);
-                                        } else {
-                                            setEditing(entry()?.plannedSetId);
-                                            setEditorOpen(true);
-                                        }
-                                    }}
-                                >
-                                    Edit
-                                </Button>
-                                <Button onPress={() => duplicateOccurrence(index())}>Duplicate</Button>
-                                <Button
-                                    onPress={(event) => {
-                                        trigger = event.currentTarget;
-                                        setDeleting(index());
-                                    }}
-                                >
-                                    Delete
-                                </Button>
-                                <MoveButton
-                                    label={`Move ${entry()?.restSeconds !== undefined ? 'rest' : 'set'} ${index() + 1} up`}
-                                    direction="up"
-                                    disabled={index() === 0}
-                                    onPress={() => moveOccurrence(index(), -1)}
-                                />
-                                <MoveButton
-                                    label={`Move ${entry()?.restSeconds !== undefined ? 'rest' : 'set'} ${index() + 1} down`}
-                                    direction="down"
-                                    disabled={index() === props.value.sequence.length - 1}
-                                    onPress={() => moveOccurrence(index(), 1)}
-                                />
-                            </div>
-                        </article>
-                    );
-                }}
-            </PagedList>
+        );
+    }
+
+    return (
+        <>
+            <Show when={props.dialog?.layout === 'summary'} fallback={<ExerciseList />}>
+                <div class="template-form editor-fields workout-edit-details">
+                    <MetadataFields />
+                    <WorkoutExerciseSummary
+                        value={props.value}
+                        unit={app.massUnit()}
+                        onPress={(event) => {
+                            summaryTrigger = event.currentTarget;
+                            setExercisesOpen(true);
+                        }}
+                    />
+                    <ValidationErrors errors={props.errors} />
+                    <div class="workout-edit-details__actions">
+                        <Button onPress={showMore}>More</Button>
+                        <DialogActions kind="end" pressOnClick onConfirm={() => props.dialog?.onEnd()} />
+                    </div>
+                </div>
+                <Popover
+                    open={exercisesOpen()}
+                    onOpenChange={setExercisesOpen}
+                    label="Exercises"
+                    fullscreen
+                    height={128}
+                    framesPerStep={1}
+                    returnFocus={() => summaryTrigger}
+                    mount={document.getElementById('root') ?? undefined}
+                >
+                    <div class="workout-edit-dialog">
+                        <DialogTitle>Exercises</DialogTitle>
+                        <ExerciseList />
+                    </div>
+                </Popover>
+            </Show>
             <Popover
                 open={restEditing() !== undefined}
                 onOpenChange={(open) => {
@@ -321,12 +403,7 @@ function TemplateForm(props: TemplateFormProps): JSX.Element {
             >
                 <div class="editor-fields">
                     <DialogTitle>Workout details</DialogTitle>
-                    <TextField label="Name" value={props.value.name} required onChange={(name) => rebuild({ name })} />
-                    <TextAreaField
-                        label="Description"
-                        value={props.value.description ?? ''}
-                        onChange={(description) => rebuild({ description })}
-                    />
+                    <MetadataFields />
                     <ValidationErrors errors={props.errors} />
                     <DialogActions kind="end" onConfirm={() => setMetadataOpen(false)} />
                 </div>
@@ -443,7 +520,7 @@ function TemplateForm(props: TemplateFormProps): JSX.Element {
                 trigger={() => trigger}
                 mount={document.getElementById('root') ?? undefined}
             />
-        </div>
+        </>
     );
 }
 

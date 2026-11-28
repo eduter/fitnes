@@ -9,11 +9,22 @@
     flex: 1;
     min-height: 0;
 }
+.nes-page-footer--dialog {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+}
+.nes-page-footer__actions .nes-dialog-actions {
+    margin: 0;
+}
 .nes-pagination {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 4px;
+}
+.nes-page-footer--dialog .nes-pagination {
+    grid-column: 2;
 }
 .nes-pagination .nes-button {
     min-block-size: 24px;

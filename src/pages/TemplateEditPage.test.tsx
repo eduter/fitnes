@@ -1,27 +1,75 @@
 /** @vitest-environment jsdom */
 import { createMemoryHistory, MemoryRouter, Route } from '@solidjs/router';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@solidjs/testing-library';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AppDataProvider } from '../app/AppData.tsx';
 import { db } from '../db/database.ts';
 import { importDatabase } from '../db/repository.ts';
 import { previewData } from '../preview/seedPreview.ts';
+import { workoutEditorPreviewId } from '../preview/workoutEditorPreview.ts';
 import { TemplateEditPage } from './TemplateEditPage.tsx';
+import { TemplateListPage } from './TemplateListPage.tsx';
 
 beforeEach(async () => {
-    await importDatabase(db, previewData(Date.now()));
+    await importDatabase(db, previewData(Date.now(), true));
 });
-afterEach(cleanup);
+afterEach(() => {
+    cleanup();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+});
 
-function renderWorkout() {
+function renderWorkout(url = '/templates/preview-strength') {
     const history = createMemoryHistory();
-    history.set({ value: '/templates/preview-strength', replace: true });
+    history.set({ value: url, replace: true });
     return render(() => (
         <MemoryRouter history={history} root={(props) => <AppDataProvider>{props.children}</AppDataProvider>}>
+            <Route path="/templates" component={TemplateListPage} />
             <Route path="/templates/:id" component={TemplateEditPage} />
         </MemoryRouter>
     ));
 }
+
+it('pages through the list inside the workout dialog with End beside the arrows', async () => {
+    vi.stubEnv('VITE_PREVIEW_DATA', 'true');
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    renderWorkout(`/templates/${workoutEditorPreviewId}?layout=exercises`);
+    const dialog = await screen.findByRole('dialog', { name: 'Edit workout' });
+    fireEvent.animationEnd(dialog);
+    expect(within(dialog).getByRole('heading', { name: 'Exercises' })).toBeTruthy();
+    const next = within(dialog).getByRole('button', { name: 'Next page' });
+    const end = within(dialog).getByRole('button', { name: 'End' });
+    expect(next.closest('footer')).toBe(end.closest('footer'));
+    fireEvent.click(next);
+    expect(within(dialog).queryByRole('article', { name: 'Set 1', exact: true })).toBeNull();
+    fireEvent.click(end);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit workout' })).toBeNull());
+});
+
+it('edits metadata inline and returns from the exercise dialog to the updated summary', async () => {
+    vi.stubEnv('VITE_PREVIEW_DATA', 'true');
+    renderWorkout(`/templates/${workoutEditorPreviewId}?layout=summary`);
+    const parent = await screen.findByRole('dialog', { name: 'Edit workout' });
+    fireEvent.animationEnd(parent);
+    fireEvent.input(within(parent).getByRole('textbox', { name: 'Description' }), { target: { value: 'New notes' } });
+    const summary = within(parent).getByRole('button', { name: 'Edit exercises' });
+    expect(summary.textContent).toContain('RDL\n  1x 10 reps @ 10kg\n  2x 10 reps @ 15kg');
+    expect(summary.textContent).toContain('Wrist curls\n  1x 15 reps @ 10kg\n  2x 21 reps @ 10kg');
+    fireEvent.click(summary);
+    const exercises = await screen.findByRole('dialog', { name: 'Exercises' });
+    fireEvent.animationEnd(exercises);
+    expect(within(exercises).queryByRole('textbox')).toBeNull();
+    const first = within(exercises).getByRole('article', { name: 'Set 1', exact: true });
+    fireEvent.click(within(first).getByRole('button', { name: 'Duplicate' }));
+    fireEvent.click(within(exercises).getByRole('button', { name: 'End' }));
+    fireEvent.animationEnd(exercises);
+    expect(summary.textContent).toContain('RDL\n  2x 10 reps @ 10kg\n  2x 10 reps @ 15kg');
+    await waitFor(async () => {
+        const saved = await db.templates.get(workoutEditorPreviewId);
+        expect(saved?.description).toBe('New notes');
+        expect(saved?.sequence).toHaveLength(17);
+    });
+});
 
 async function openAdd() {
     await screen.findByRole('heading', { name: 'Strength A' });

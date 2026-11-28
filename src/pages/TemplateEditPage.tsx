@@ -1,9 +1,9 @@
-import { A, useParams } from '@solidjs/router';
+import { A, useParams, useSearchParams } from '@solidjs/router';
 import { createEffect, createSignal, type JSX, Show } from 'solid-js';
 import { useAppData } from '../app/AppData.tsx';
 import { DraftGuard } from '../app/DraftGuard.tsx';
 import { useDataBarrier } from '../app/dataBarrier.ts';
-import { Button, ConfirmDialog, DialogActions } from '../components/Controls/index.ts';
+import { Button, ConfirmDialog, DialogActions, DialogTitle, Popover } from '../components/Controls/index.ts';
 import { PageHeader } from '../components/PageHeader.tsx';
 import { TemplateForm } from '../components/template/TemplateForm.tsx';
 import { ValidationErrors } from '../components/ValidationErrors.tsx';
@@ -11,15 +11,19 @@ import { duplicateWorkoutTemplate } from '../domain/duplicateWorkoutTemplate.ts'
 import { generateWorkoutTemplateId } from '../domain/generateIds.ts';
 import type { ValidationIssue } from '../domain/validation.ts';
 import type { WorkoutTemplate } from '../domain/workoutTemplate.ts';
+import { workoutEditorLayout } from '../preview/workoutEditorPreview.ts';
 import { useAppNavigate } from '../routing/navigation.ts';
+import { TemplateListPage } from './TemplateListPage.tsx';
 
 /** Create or edit a workout template. Valid edits persist immediately. */
 function TemplateEditPage(): JSX.Element {
     useDataBarrier(() => true);
     const params = useParams();
+    const [search] = useSearchParams();
     const nav = useAppNavigate();
     const app = useAppData();
     const isNew = () => params.id === undefined;
+    const layout = () => workoutEditorLayout(params.id, search.layout);
 
     const [discarded, setDiscarded] = createSignal(false);
     const [confirming, setConfirming] = createSignal(false);
@@ -108,7 +112,7 @@ function TemplateEditPage(): JSX.Element {
             await app.saveTemplate({ ...edit, id: copy.id });
         }
 
-        nav.toWorkout(copy.id);
+        nav.toWorkout(copy.id, layout());
     }
 
     async function remove(): Promise<void> {
@@ -120,9 +124,61 @@ function TemplateEditPage(): JSX.Element {
 
     const missing = () =>
         hydratedFor() !== undefined && !isNew() && !app.templates().some((template) => template.id === params.id);
+    const end = () => nav.toWorkoutsList();
+
+    function WorkoutForm(): JSX.Element {
+        const dialog = () => {
+            const selected = layout();
+            return selected ? { layout: selected, onEnd: end } : undefined;
+        };
+        return (
+            <TemplateForm
+                onDuplicate={created() ? () => void duplicate() : undefined}
+                onDelete={created() ? () => setConfirming(true) : undefined}
+                duplicating={duplicating()}
+                value={draft()}
+                catalog={app.exercises()}
+                errors={errors()}
+                onChange={(next, nextErrors) => void persist(next, nextErrors)}
+                dialog={dialog()}
+            />
+        );
+    }
+
+    function EditorPage(): JSX.Element {
+        return (
+            <section class="page">
+                <ValidationErrors errors={errors()} />
+                <PageHeader
+                    title={created() ? draft().name || 'Workout' : 'New workout'}
+                    actions={<Button onPress={() => nav.goBack()}>Back</Button>}
+                />
+                <Show
+                    when={!missing()}
+                    fallback={
+                        <p class="muted">
+                            Workout not found. <A href="/templates">Back to workouts</A>
+                        </p>
+                    }
+                >
+                    <WorkoutForm />
+                    <Show when={!created()}>
+                        <DialogActions
+                            kind="create"
+                            onConfirm={() => void create()}
+                            onCancel={() => {
+                                setDiscarded(true);
+                                nav.goBack();
+                            }}
+                        />
+                    </Show>
+                </Show>
+            </section>
+        );
+    }
 
     return (
-        <section class="page">
+        <>
             <DraftGuard
                 dirty={
                     !discarded() &&
@@ -138,40 +194,29 @@ function TemplateEditPage(): JSX.Element {
                 onConfirm={() => void remove()}
                 mount={document.getElementById('root') ?? undefined}
             />
-            <ValidationErrors errors={errors()} />
-            <PageHeader
-                title={created() ? draft().name || 'Workout' : 'New workout'}
-                actions={<Button onPress={() => nav.goBack()}>Back</Button>}
-            />
-            <Show
-                when={!missing()}
-                fallback={
-                    <p class="muted">
-                        Workout not found. <A href="/templates">Back to workouts</A>
-                    </p>
-                }
-            >
-                <TemplateForm
-                    onDuplicate={created() ? () => void duplicate() : undefined}
-                    onDelete={created() ? () => setConfirming(true) : undefined}
-                    duplicating={duplicating()}
-                    value={draft()}
-                    catalog={app.exercises()}
-                    errors={errors()}
-                    onChange={(next, nextErrors) => void persist(next, nextErrors)}
-                />
-                <Show when={!created()}>
-                    <DialogActions
-                        kind="create"
-                        onConfirm={() => void create()}
-                        onCancel={() => {
-                            setDiscarded(true);
-                            nav.goBack();
-                        }}
-                    />
-                </Show>
+            <Show when={layout() && !missing()} fallback={<EditorPage />}>
+                <TemplateListPage />
+                <Popover
+                    open={hydratedFor() === routeKey() && created()}
+                    label="Edit workout"
+                    onOpenChange={(open) => {
+                        if (!open) {
+                            end();
+                        }
+                    }}
+                    closeOnBack={false}
+                    fullscreen
+                    height={128}
+                    framesPerStep={1}
+                    mount={document.getElementById('root') ?? undefined}
+                >
+                    <div class="workout-edit-dialog">
+                        <DialogTitle>{layout() === 'summary' ? 'Edit workout' : draft().name || 'Workout'}</DialogTitle>
+                        <WorkoutForm />
+                    </div>
+                </Popover>
             </Show>
-        </section>
+        </>
     );
 }
 

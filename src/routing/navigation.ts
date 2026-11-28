@@ -2,6 +2,7 @@ import { useLocation, useNavigate } from '@solidjs/router';
 import { type Accessor, createMemo } from 'solid-js';
 import { basePath, pathWithinBase } from '../app/basePath.ts';
 import type { TabId } from '../components/BottomTabs/BottomTabs.tsx';
+import type { WorkoutEditorLayout } from '../preview/workoutEditorPreview.ts';
 
 // Keyed by the tab bar's own ids, so adding a destination there fails this
 // mapping's exhaustiveness check until its route is supplied.
@@ -44,8 +45,8 @@ function useAppNavigate() {
         toWorkoutsList(): void {
             navigate(TAB_ROUTES.templates, { replace: true });
         },
-        toWorkout(id: string): void {
-            navigate(workoutPath(id));
+        toWorkout(id: string, layout?: WorkoutEditorLayout): void {
+            navigate(`${workoutPath(id)}${layout ? `?layout=${layout}` : ''}`);
         },
         toNewWorkout(): void {
             navigate('/templates/new');

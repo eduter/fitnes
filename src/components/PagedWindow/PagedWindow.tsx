@@ -1,4 +1,4 @@
-import { createEffect, createSignal, type JSX, onCleanup, onMount } from 'solid-js';
+import { createEffect, createSignal, type JSX, onCleanup, onMount, Show } from 'solid-js';
 import { Button } from '../Button/Button.tsx';
 import { Triangle } from '../Controls/Glyph.tsx';
 import { refreshLock } from './refreshLock.ts';
@@ -28,14 +28,18 @@ function PagedWindow(props: PagedWindowProps): JSX.Element {
             setRedrawing(false);
         }, 80);
     }
+
+    function isInteractive(target: EventTarget | null): boolean {
+        if (!(target instanceof Element)) {
+            return false;
+        }
+        const window = target.closest('[role="dialog"]');
+        return !!target.closest('button,input,textarea') || (window !== null && !!surface?.contains(window));
+    }
+
     function start(event: PointerEvent): void {
         gesture = undefined;
-        if (
-            event.pointerType === 'touch' ||
-            !event.isPrimary ||
-            event.button !== 0 ||
-            (event.target instanceof Element && event.target.closest('button,input,textarea,[role="dialog"]'))
-        ) {
+        if (event.pointerType === 'touch' || !event.isPrimary || event.button !== 0 || isInteractive(event.target)) {
             return;
         }
         gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp };
@@ -54,17 +58,14 @@ function PagedWindow(props: PagedWindowProps): JSX.Element {
         go(props.page + (y < 0 ? 1 : -1));
     }
     onMount(() => {
-        if (surface?.closest('[role="dialog"]')) {
+        if (surface?.closest('[role="dialog"]') && !props.dialogActions) {
             throw new Error('PagedWindow cannot be used inside a dialog');
         }
 
         let first: { x: number; y: number; time: number } | undefined;
         function startTouch(event: TouchEvent): void {
             first = undefined;
-            if (
-                event.touches.length !== 1 ||
-                (event.target instanceof Element && event.target.closest('button,input,textarea,[role="dialog"]'))
-            ) {
+            if (event.touches.length !== 1 || isInteractive(event.target)) {
                 return;
             }
             first = { x: event.touches[0].clientX, y: event.touches[0].clientY, time: event.timeStamp };
@@ -122,36 +123,41 @@ function PagedWindow(props: PagedWindowProps): JSX.Element {
             <div class="nes-paged-window__content" inert={redrawing()}>
                 {props.children}
             </div>
-            <footer class="nes-pagination">
-                <Button
-                    variant="plain"
-                    aria-label="Previous page"
-                    disabled={props.page <= 1 || redrawing()}
-                    onPress={() => go(props.page - 1)}
-                >
-                    <Triangle direction="left" />
-                </Button>
-                <span
-                    role="status"
-                    aria-live="polite"
-                    style={{ 'inline-size': `${(String(props.count).length * 2 + 4) * 7}px` }}
-                >
-                    <span style={{ 'inline-size': `${String(props.count).length * 7}px`, 'text-align': 'right' }}>
-                        {props.page}
+            <footer class="nes-page-footer" classList={{ 'nes-page-footer--dialog': !!props.dialogActions }}>
+                <div class="nes-pagination">
+                    <Button
+                        variant="plain"
+                        aria-label="Previous page"
+                        disabled={props.page <= 1 || redrawing()}
+                        onPress={() => go(props.page - 1)}
+                    >
+                        <Triangle direction="left" />
+                    </Button>
+                    <span
+                        role="status"
+                        aria-live="polite"
+                        style={{ 'inline-size': `${(String(props.count).length * 2 + 4) * 7}px` }}
+                    >
+                        <span style={{ 'inline-size': `${String(props.count).length * 7}px`, 'text-align': 'right' }}>
+                            {props.page}
+                        </span>
+                        <span> of </span>
+                        <span style={{ 'inline-size': `${String(props.count).length * 7}px`, 'text-align': 'right' }}>
+                            {props.count}
+                        </span>
                     </span>
-                    <span> of </span>
-                    <span style={{ 'inline-size': `${String(props.count).length * 7}px`, 'text-align': 'right' }}>
-                        {props.count}
-                    </span>
-                </span>
-                <Button
-                    variant="plain"
-                    aria-label="Next page"
-                    disabled={props.page >= props.count || redrawing()}
-                    onPress={() => go(props.page + 1)}
-                >
-                    <Triangle direction="right" />
-                </Button>
+                    <Button
+                        variant="plain"
+                        aria-label="Next page"
+                        disabled={props.page >= props.count || redrawing()}
+                        onPress={() => go(props.page + 1)}
+                    >
+                        <Triangle direction="right" />
+                    </Button>
+                </div>
+                <Show when={props.dialogActions}>
+                    <div class="nes-page-footer__actions">{props.dialogActions}</div>
+                </Show>
             </footer>
             <div class="nes-paged-window__black" aria-hidden="true" />
         </section>
@@ -163,6 +169,8 @@ interface PagedWindowProps {
     page: number;
     count: number;
     onChange: (page: number) => void;
+    /** A full-screen dialog opt-in that reserves the right side for its close action. */
+    dialogActions?: JSX.Element;
     children: JSX.Element;
 }
 

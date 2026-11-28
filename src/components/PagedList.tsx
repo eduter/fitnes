@@ -40,6 +40,7 @@ function PagedList<T>(props: PagedListProps<T>): JSX.Element {
         <div class="paged-list" ref={surface}>
             <PagedWindow
                 label={props.label}
+                dialogActions={props.dialogActions}
                 page={page()}
                 count={count()}
                 onChange={(next) => {
@@ -60,12 +61,13 @@ function PagedList<T>(props: PagedListProps<T>): JSX.Element {
         </div>
     );
 }
-/** Page data and a consistent row size; pagination is never placed in a dialog. */
+/** Page data and a consistent row size. */
 interface PagedListProps<T> {
     label: string;
     items: readonly T[];
     rowHeight?: number;
     empty?: string;
+    dialogActions?: JSX.Element;
     reveal?: T;
     children: (item: T) => JSX.Element;
 }

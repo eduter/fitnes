@@ -1,0 +1,88 @@
+.workout-edit-dialog {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    block-size: 100%;
+    min-block-size: 128px;
+}
+
+.workout-edit-dialog > .nes-dialog-title {
+    flex: none;
+    font-size: 24px;
+    line-height: 24px;
+    text-transform: none;
+    overflow-wrap: anywhere;
+}
+
+.template-form--dialog {
+    gap: 4px;
+}
+
+.template-form--dialog > .button-row {
+    flex: none;
+}
+
+.template-form--dialog > .nes-section-heading {
+    margin: 4px 0 0;
+}
+
+.template-form--dialog .paged-list__row {
+    justify-content: flex-start;
+    border-block-end: 0;
+    padding-block-start: 4px;
+}
+
+.template-set--indented {
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+}
+
+.template-set--indented .template-set__number {
+    grid-row: 1 / 4;
+    margin-inline-end: 4px;
+    text-align: end;
+}
+
+.template-set--indented .set-actions {
+    margin-block-start: 2px;
+}
+
+.workout-edit-details > :last-child {
+    margin-block-start: auto;
+}
+
+.workout-edit-details > .nes-text-area {
+    min-inline-size: 0;
+}
+
+.workout-exercise-summary.nes-button[data-variant="plain"] {
+    display: block;
+    inline-size: 100%;
+    text-align: start;
+    touch-action: pan-y;
+}
+
+.workout-exercise-summary > .nes-button__label {
+    display: block;
+    inline-size: 100%;
+    min-block-size: 64px;
+    max-block-size: 200px;
+    padding: 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    scrollbar-color: var(--nes-muted) var(--nes-ground);
+}
+
+.workout-edit-details__actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.workout-edit-details__actions .nes-dialog-actions {
+    margin: 0;
+}
