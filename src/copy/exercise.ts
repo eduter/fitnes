@@ -17,6 +17,12 @@ const exerciseCopy = {
     timing: { prepSeconds: 'Prep time (s)', secondsPerRep: 'Rep duration (s)' },
 };
 
+/** Planned sets describe how the chosen target is performed. */
+const setSidesCopy = {
+    bilateral: 'both sides together',
+    unilateral: 'one side at a time',
+} satisfies Record<ExecutionMode, string>;
+
 /** Label a target using the same units as the exercise definition. */
 function targetLabel(unit: MeasurementType, mode: ExecutionMode): string {
     return `${exerciseCopy.units[unit]}${mode === 'unilateral' ? ' per side' : ''}`;
@@ -27,4 +33,4 @@ function addedWeightLabel(unit: WeightUnit): string {
     return `${exerciseCopy.weights.external} (${unit})`;
 }
 
-export { addedWeightLabel, exerciseCopy, targetLabel };
+export { addedWeightLabel, exerciseCopy, setSidesCopy, targetLabel };

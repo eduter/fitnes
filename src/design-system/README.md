@@ -165,6 +165,11 @@ Editors default to 224 logical pixels, with eight pixels of internal padding and
 clamping margins on both sides of the app surface. Framed values use whole-pixel
 vertical insets; native single-line text is lifted two pixels above browser centering.
 
+Planned set editors use 240 logical pixels so target/load and prep/rep time can
+share rows. Sides stretches the existing OptionPicker frame across the form.
+Set spinners omit leading zeroes in their displayed values while retaining the
+fixed digit slots in the number pad.
+
 ## Motion and ordering
 
 Popover reveals and hides a fixed-size frame through an ordinary overflow

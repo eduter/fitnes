@@ -19,6 +19,7 @@ function Spinner(props: SpinnerProps): JSX.Element {
         'max',
         'integerDigits',
         'fractionDigits',
+        'trimLeadingZeroes',
         'disabled',
         'popoverMount',
         'class',
@@ -76,7 +77,10 @@ function Spinner(props: SpinnerProps): JSX.Element {
         }
         return { integerDigits, fractionDigits, min: normalizedMin, max: normalizedMax };
     });
-    const masked = () => formatMaskedNumber(local.value, mask());
+    const displayValue = () => {
+        const padded = formatMaskedNumber(local.value, mask());
+        return local.trimLeadingZeroes ? padded.replace(/^(-?)0+(?=\d)/, '$1') : padded;
+    };
     const adjust = (direction: 1 | -1) => local.onChange(stepNumber(local.value, local.step ?? 1, direction, mask()));
 
     return (
@@ -102,7 +106,7 @@ function Spinner(props: SpinnerProps): JSX.Element {
                         class="nes-spinner__value"
                         variant="plain"
                         disabled={local.disabled}
-                        aria-label={`${local.label}: ${masked()}. Edit number`}
+                        aria-label={`${local.label}: ${displayValue()}. Edit number`}
                         aria-haspopup="dialog"
                         aria-expanded={open()}
                         onPress={() => setOpen(true)}
@@ -113,7 +117,7 @@ function Spinner(props: SpinnerProps): JSX.Element {
                             }
                         }}
                     >
-                        {masked()}
+                        {displayValue()}
                     </Button>
                 </span>
                 <div class="nes-spinner__arrows">
@@ -138,7 +142,7 @@ function Spinner(props: SpinnerProps): JSX.Element {
                 </div>
             </div>
             <output class="nes-visually-hidden" aria-live="polite">
-                {local.label}: {masked()}
+                {local.label}: {displayValue()}
             </output>
             <Popover
                 open={open()}
@@ -153,6 +157,7 @@ function Spinner(props: SpinnerProps): JSX.Element {
                     label={local.label}
                     value={local.value}
                     mask={mask()}
+                    displayValue={displayValue()}
                     onChange={local.onChange}
                     onEnd={() => setOpen(false)}
                 />
@@ -171,6 +176,7 @@ interface SpinnerProps extends Omit<JSX.FieldsetHTMLAttributes<HTMLFieldSetEleme
     max?: number;
     integerDigits?: number;
     fractionDigits?: number;
+    trimLeadingZeroes?: boolean;
     disabled?: boolean;
     popoverMount?: HTMLElement;
 }

@@ -411,6 +411,7 @@ function TemplateForm(props: TemplateFormProps): JSX.Element {
                 open={editorOpen()}
                 onOpenChange={setEditorOpen}
                 label="Edit planned set"
+                width={240}
                 anchor={() => trigger}
                 returnFocus={() => trigger}
                 mount={document.getElementById('root') ?? undefined}
@@ -559,6 +560,7 @@ function AddSetControl(props: AddSetControlProps): JSX.Element {
                 open={picking()}
                 onOpenChange={setPicking}
                 label="Add set"
+                width={240}
                 anchor={() => trigger}
                 returnFocus={() => trigger}
                 mount={document.getElementById('root') ?? undefined}
