@@ -18,6 +18,7 @@ function Popover(props: PopoverProps): JSX.Element {
         'closeOnBack',
         'label',
         'fullscreen',
+        'fitContent',
         'children',
         'mount',
         'height',
@@ -36,6 +37,8 @@ function Popover(props: PopoverProps): JSX.Element {
     const [closingHeight, setClosingHeight] = createSignal(96);
     let panel: HTMLDivElement | undefined;
     let frame: HTMLDivElement | undefined;
+    let content: HTMLDivElement | undefined;
+    let fitBody: HTMLDivElement | undefined;
     let layer: HTMLDivElement | undefined;
     let opener: HTMLElement | undefined;
     let disposed = false;
@@ -119,10 +122,23 @@ function Popover(props: PopoverProps): JSX.Element {
         }
     });
 
+    createEffect(() => {
+        if (!local.fitContent || phase() !== 'open' || !fitBody || typeof ResizeObserver === 'undefined') {
+            return;
+        }
+        const observer = new ResizeObserver(() => positionPanel());
+        observer.observe(fitBody);
+        onCleanup(() => observer.disconnect());
+    });
+
     /** Resolve one whole-step frame height, rather than clipping a larger painted border with CSS max-height. */
     function fitHeight(): void {
         if (local.fullscreen && Number.isFinite(availableHeight)) {
             setHeight(availableHeight);
+            return;
+        }
+        if (local.fitContent) {
+            setHeight(Math.min(requestedHeight, availableHeight));
             return;
         }
         const rounded = Math.ceil(requestedHeight / stepPixels()) * stepPixels();
@@ -152,7 +168,8 @@ function Popover(props: PopoverProps): JSX.Element {
         const viewportWidth = visible?.width ?? window.innerWidth;
         const viewportHeight = visible?.height ?? window.innerHeight;
         const surface = local.mount?.getBoundingClientRect();
-        const margin = local.fullscreen ? 0 : 8 * scale;
+        const useFullWidth = local.fullscreen || local.fitContent;
+        const margin = useFullWidth ? 0 : 8 * scale;
         const bounds = {
             left: Math.max(viewportLeft + margin, surface ? surface.left + margin : viewportLeft),
             right: Math.min(
@@ -164,13 +181,19 @@ function Popover(props: PopoverProps): JSX.Element {
         };
         const availableWidth = Math.max(16, (bounds.right - bounds.left) / scale);
         availableHeight = Math.max(16, Math.floor((bounds.bottom - bounds.top) / scale));
-        panel.style.inlineSize = `${local.fullscreen ? availableWidth : Math.min(local.width ?? 224, availableWidth)}px`;
+        panel.style.inlineSize = `${useFullWidth ? availableWidth : Math.min(local.width ?? 224, availableWidth)}px`;
+        if (local.fitContent && fitBody && content) {
+            const frameInsets = frame.offsetHeight - content.offsetHeight;
+            panel.style.setProperty('--nes-popover-content-limit', `${Math.max(0, availableHeight - frameInsets)}px`);
+            requestedHeight = Math.max(16, fitBody.offsetHeight + frameInsets);
+        }
         if (phase() !== 'measuring') {
             fitHeight();
         }
-        if (local.fullscreen) {
+        if (useFullWidth) {
+            const top = local.fitContent ? bounds.top + ((availableHeight - height()) * scale) / 2 : bounds.top;
             panel.style.left = `${Math.round((bounds.left - layerRect.left) / scale)}px`;
-            panel.style.top = `${Math.round((bounds.top - layerRect.top) / scale)}px`;
+            panel.style.top = `${Math.round((Math.max(bounds.top, top) - layerRect.top) / scale)}px`;
             return;
         }
         // Placement must use the complete frame, never the animated viewport height.
@@ -312,8 +335,10 @@ function Popover(props: PopoverProps): JSX.Element {
                             class="nes-popover__frame nes-frame"
                             style={{ 'block-size': phase() === 'measuring' ? 'auto' : `${height()}px` }}
                         >
-                            <div class="nes-popover__content" inert={phase() !== 'open'}>
-                                {local.children}
+                            <div ref={content} class="nes-popover__content" inert={phase() !== 'open'}>
+                                <Show when={local.fitContent} fallback={local.children}>
+                                    <div ref={fitBody}>{local.children}</div>
+                                </Show>
                             </div>
                         </div>
                     </div>
@@ -336,6 +361,8 @@ interface PopoverProps
     label: string;
     /** Fill the visible app surface for an editor that owns its own pagination. */
     fullscreen?: boolean;
+    /** Use the full app width and fit the content height up to the visible viewport. */
+    fitContent?: boolean;
     children: JSX.Element;
     mount?: HTMLElement;
     height?: number;

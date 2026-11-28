@@ -45,8 +45,12 @@
     margin-block-start: 2px;
 }
 
-.workout-edit-details > :last-child {
-    margin-block-start: auto;
+.workout-edit-details {
+    max-block-size: var(--nes-popover-content-limit, none);
+}
+
+.workout-edit-details > :not(.workout-exercise-summary-field) {
+    flex: none;
 }
 
 .workout-edit-details__header {
@@ -64,22 +68,37 @@
     min-inline-size: 0;
 }
 
+.workout-exercise-summary-field {
+    min-block-size: calc(2 * var(--nes-line-height) + 13px);
+}
+
 .workout-exercise-summary.nes-button[data-variant="plain"] {
     display: block;
     inline-size: 100%;
     text-align: start;
-    touch-action: pan-y;
 }
 
 .workout-exercise-summary > .nes-button__label {
     display: block;
     inline-size: 100%;
-    min-block-size: 64px;
-    max-block-size: 200px;
     padding: 4px;
-    overflow-y: auto;
-    overscroll-behavior: contain;
+}
+
+.workout-exercise-summary__viewport {
+    display: block;
+    position: relative;
+    overflow: clip;
+}
+
+.workout-exercise-summary__text {
+    display: block;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    scrollbar-color: var(--nes-muted) var(--nes-ground);
+}
+
+.workout-exercise-summary__more {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    background: var(--nes-ground);
 }

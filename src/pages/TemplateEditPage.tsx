@@ -199,14 +199,11 @@ function TemplateEditPage(): JSX.Element {
                         }
                     }}
                     closeOnBack={false}
-                    fullscreen
-                    height={128}
+                    fitContent
                     framesPerStep={1}
                     mount={document.getElementById('root') ?? undefined}
                 >
-                    <div class="workout-edit-dialog">
-                        <WorkoutForm onEnd={end} />
-                    </div>
+                    <WorkoutForm onEnd={end} />
                 </Popover>
             </Show>
         </>

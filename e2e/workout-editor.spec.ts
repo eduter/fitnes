@@ -19,7 +19,29 @@ test('workout footer accepts off-glyph taps and End waits for child dialog histo
 
     await page.goto(`/templates/${workoutEditorPreviewId}`);
     const editor = openDialog(page, 'Edit workout');
-    await editor.getByRole('button', { name: 'Edit exercises' }).locator('.nes-button__label').tap();
+    const summary = editor.getByRole('button', { name: 'Edit exercises' });
+    const viewport = summary.locator('.workout-exercise-summary__viewport');
+    const more = viewport.getByText('... more', { exact: true });
+    await expect(more).toBeVisible();
+    await expect(viewport).toHaveCSS('overflow-y', 'clip');
+    const scrollTop = await viewport.evaluate((element) => {
+        element.scrollTop = 32;
+        return element.scrollTop;
+    });
+    expect(scrollTop).toBe(0);
+
+    // Extra screen height shows the complete summary and leaves space outside the dialog.
+    const phoneSize = page.viewportSize();
+    if (!phoneSize) {
+        throw new Error('The phone viewport has no explicit size');
+    }
+    await page.setViewportSize({ ...phoneSize, height: 1240 });
+    await expect(more).toHaveCount(0);
+    await expect.poll(async () => (await editor.boundingBox())?.height ?? 1240).toBeLessThan(1200);
+    await page.setViewportSize(phoneSize);
+    await expect(more).toBeVisible();
+
+    await more.tap();
     const exercises = openDialog(page, 'Exercises');
     await tapCorner(page, exercises.getByRole('button', { name: 'Next page' }));
     await expect(exercises.getByRole('status')).toHaveText(/^2 of /);
