@@ -23,6 +23,7 @@ function DialogActions(props: DialogActionsProps): JSX.Element {
                 </Button>
             </Show>
             <Button
+                classList={{ 'nes-dialog-actions__touch-end': props.kind === 'end' && !!props.pressOnClick }}
                 disabled={props.disabled || props.confirmDisabled}
                 onPress={props.onConfirm}
                 pressOnClick={props.pressOnClick}

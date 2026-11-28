@@ -11,6 +11,7 @@ import { duplicateWorkoutTemplate } from '../domain/duplicateWorkoutTemplate.ts'
 import { generateWorkoutTemplateId } from '../domain/generateIds.ts';
 import type { ValidationIssue } from '../domain/validation.ts';
 import type { WorkoutTemplate } from '../domain/workoutTemplate.ts';
+import { afterDialogHistorySettles } from '../routing/dialogHistory.ts';
 import { useAppNavigate } from '../routing/navigation.ts';
 import { TemplateListPage } from './TemplateListPage.tsx';
 
@@ -86,7 +87,7 @@ function TemplateEditPage(): JSX.Element {
         }
         setCreated(true);
         setErrors([]);
-        nav.replaceWorkout(result.value.id);
+        afterDialogHistorySettles(() => nav.replaceWorkout(result.value.id));
     }
 
     async function duplicate(): Promise<void> {
@@ -109,19 +110,19 @@ function TemplateEditPage(): JSX.Element {
             await app.saveTemplate({ ...edit, id: copy.id });
         }
 
-        nav.toWorkout(copy.id);
+        afterDialogHistorySettles(() => nav.toWorkout(copy.id));
     }
 
     async function remove(): Promise<void> {
         if (await app.removeTemplate(draft().id)) {
             setDiscarded(true);
-            nav.toWorkoutsList();
+            end();
         }
     }
 
     const missing = () =>
         hydratedFor() !== undefined && !isNew() && !app.templates().some((template) => template.id === params.id);
-    const end = () => nav.toWorkoutsList();
+    const end = () => afterDialogHistorySettles(nav.toWorkoutsList);
 
     function WorkoutForm(props: { onEnd?: () => void }): JSX.Element {
         return (
