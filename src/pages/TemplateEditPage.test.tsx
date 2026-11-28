@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AppDataProvider } from '../app/AppData.tsx';
 import { db } from '../db/database.ts';
 import { importDatabase } from '../db/repository.ts';
+import { generatePlannedSetId, generateSequenceEntryId } from '../domain/generateIds.ts';
 import { previewData } from '../preview/seedPreview.ts';
 import { workoutEditorPreviewId } from '../preview/workoutEditorSample.ts';
 import { TemplateEditPage } from './TemplateEditPage.tsx';
@@ -67,6 +68,66 @@ it('edits metadata inline and returns from the exercise dialog to the updated su
         expect(saved?.description).toBe('New notes');
         expect(saved?.sequence).toHaveLength(17);
     });
+});
+
+it('summarizes interleaved sets by first exercise appearance and omits rests', async () => {
+    const plan = await db.templates.get(workoutEditorPreviewId);
+    if (!plan) {
+        throw new Error('missing workout fixture');
+    }
+    const [rdlFirst, rdlSecond, rdlThird, wristFirst, wristSecond, wristThird, ...remaining] = plan.sequence;
+    plan.sequence = [
+        wristFirst,
+        rdlFirst,
+        { id: generateSequenceEntryId(), restSeconds: 60 },
+        rdlSecond,
+        wristSecond,
+        rdlThird,
+        wristThird,
+        ...remaining,
+    ];
+    await db.templates.put(plan);
+
+    renderWorkout(`/templates/${workoutEditorPreviewId}`);
+    const parent = await openWorkoutEditor();
+    const summary = within(parent).getByRole('button', { name: 'Edit exercises' });
+    expect(summary.textContent?.split('\n').slice(0, 7)).toEqual([
+        'Wrist curls',
+        '  1x 15 reps @ 10kg',
+        '  2x 21 reps @ 10kg',
+        'RDL',
+        '  1x 10 reps @ 10kg',
+        '  2x 10 reps @ 15kg',
+        'Reverse wrist curl',
+    ]);
+    const exercises = await openExercises(parent);
+    expect(within(exercises).getByRole('article', { name: 'Rest 3' }).textContent).toContain('Rest 60s');
+});
+
+it('keeps sets with different timing or unrounded loads in separate summary rows', async () => {
+    const plan = await db.templates.get(workoutEditorPreviewId);
+    if (!plan) {
+        throw new Error('missing workout fixture');
+    }
+    const timing = { ...plan.sets[2], timing: { prepSeconds: 7 } };
+    const first = structuredClone(plan.sets[0]);
+    first.id = generatePlannedSetId();
+    if (first.prescription.load.kind !== 'external') {
+        throw new Error('missing external load in the workout fixture');
+    }
+    first.prescription.load.weight.value += 0.001;
+    plan.sets[2] = timing;
+    plan.sets.push(first);
+    plan.sequence.push({ id: generateSequenceEntryId(), plannedSetId: first.id });
+    await db.templates.put(plan);
+
+    renderWorkout(`/templates/${workoutEditorPreviewId}`);
+    const parent = await openWorkoutEditor();
+    const summary = within(parent).getByRole('button', { name: 'Edit exercises' });
+    const rows = summary.textContent?.split('\n').slice(1, 5) ?? [];
+    expect(rows).toHaveLength(4);
+    expect(rows.every((row) => row.startsWith('  1x 10 reps @ '))).toBe(true);
+    expect(new Set(rows).size).toBe(4);
 });
 
 async function openWorkoutEditor(): Promise<HTMLElement> {

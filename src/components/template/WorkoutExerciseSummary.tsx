@@ -1,6 +1,8 @@
 import { createMemo, createSignal, createUniqueId, type JSX, onCleanup, onMount, Show } from 'solid-js';
+import type { ExerciseDefinition } from '../../domain/exercise.ts';
 import { findOccurrence } from '../../domain/lookups.ts';
-import type { WeightUnit } from '../../domain/units.ts';
+import { effectiveTiming } from '../../domain/trackingTiming.ts';
+import type { Weight, WeightUnit } from '../../domain/units.ts';
 import type { WorkoutTemplate } from '../../domain/workoutTemplate.ts';
 import { Button, type ButtonProps } from '../Controls/index.ts';
 import { prescriptionSummary } from './prescriptionSummary.ts';
@@ -8,7 +10,7 @@ import { prescriptionSummary } from './prescriptionSummary.ts';
 /** A framed summary that opens the workout's exercise list. */
 function WorkoutExerciseSummary(props: WorkoutExerciseSummaryProps): JSX.Element {
     const id = createUniqueId();
-    const summary = createMemo(() => summarize(props.value, props.unit));
+    const summary = createMemo(() => summarize(props.value, props.catalog, props.unit));
     const [layout, setLayout] = createSignal<SummaryLayout>();
     let field: HTMLFieldSetElement | undefined;
     let viewport: HTMLSpanElement | undefined;
@@ -89,6 +91,7 @@ function WorkoutExerciseSummary(props: WorkoutExerciseSummaryProps): JSX.Element
 
 interface WorkoutExerciseSummaryProps {
     value: WorkoutTemplate;
+    catalog: readonly ExerciseDefinition[];
     unit: WeightUnit;
     onPress: NonNullable<ButtonProps['onPress']>;
 }
@@ -99,38 +102,84 @@ interface SummaryLayout {
     moreOffset?: number;
 }
 
-/** Collapse adjacent sets with the same displayed target while keeping workout order and rest breaks. */
-function summarize(value: WorkoutTemplate, unit: WeightUnit): string {
-    const lines: string[] = [];
-    let exerciseId: string | undefined;
-    let target: string | undefined;
-    let count = 0;
+/** Group exercise sets in first-appearance order without using rounded display text as a match. */
+function summarize(value: WorkoutTemplate, catalog: readonly ExerciseDefinition[], unit: WeightUnit): string {
+    const exercises = new Map<string, { name: string; sets: Map<string, SummarySet> }>();
 
     for (const entry of value.sequence) {
         const occurrence = findOccurrence(value, entry.id);
         if (!occurrence) {
-            if (entry.restSeconds !== undefined) {
-                lines.push(`Rest ${entry.restSeconds}s`);
-                exerciseId = undefined;
-            }
             continue;
         }
 
-        const nextTarget = prescriptionSummary(occurrence.set.prescription, unit);
-        if (exerciseId !== occurrence.exercise.id) {
-            lines.push(occurrence.exercise.name);
-            exerciseId = occurrence.exercise.id;
-            target = undefined;
+        const { exercise, set } = occurrence;
+        let group = exercises.get(exercise.id);
+        if (!group) {
+            group = { name: exercise.name, sets: new Map() };
+            exercises.set(exercise.id, group);
         }
-        if (target === nextTarget) {
-            lines[lines.length - 1] = `  ${++count}x ${nextTarget}`;
+
+        const { executionMode, measurement, load } = set.prescription;
+        const defaults = (catalog.find(({ id }) => id === exercise.id) ?? exercise).timing;
+        const timing = effectiveTiming(defaults, set.timing ?? value.timingOverrides?.[exercise.id]);
+        const weight = 'weight' in load ? load.weight : undefined;
+        const pace = measurement.measurement === 'repetitions' ? timing.secondsPerRep : undefined;
+        const key = JSON.stringify([
+            executionMode,
+            measurement.measurement,
+            measurement.countBasis,
+            measurement.measurement === 'repetitions' ? measurement.reps : measurement.seconds,
+            load.kind,
+            weight?.value,
+            weight?.unit,
+            timing.prepSeconds,
+            pace,
+        ]);
+        const match = group.sets.get(key);
+        if (match) {
+            match.count += 1;
         } else {
-            lines.push(`  1x ${nextTarget}`);
-            target = nextTarget;
-            count = 1;
+            group.sets.set(key, {
+                target: prescriptionSummary(set.prescription, unit),
+                weight,
+                prep: timing.prepSeconds,
+                pace,
+                count: 1,
+            });
         }
     }
-    return lines.join('\n');
+
+    return [...exercises.values()].flatMap(({ name, sets }) => [name, ...summarizeSets([...sets.values()])]).join('\n');
+}
+
+interface SummarySet {
+    target: string;
+    count: number;
+    weight?: Weight;
+    prep: number;
+    pace?: number;
+}
+
+/** Show additional set details only when two distinct sets share the same displayed target. */
+function summarizeSets(sets: SummarySet[]): string[] {
+    return sets.map(({ target, count, weight, prep, pace }) => {
+        const matchingTargets = sets.filter((set) => set.target === target);
+        const details: string[] = [];
+        if (
+            weight &&
+            matchingTargets.some((set) => set.weight?.value !== weight.value || set.weight?.unit !== weight.unit)
+        ) {
+            details.push(`${weight.value}${weight.unit}`);
+        }
+        if (matchingTargets.some((set) => set.prep !== prep)) {
+            details.push(`${prep}s prep`);
+        }
+        if (pace !== undefined && matchingTargets.some((set) => set.pace !== pace)) {
+            details.push(`${pace}s/rep`);
+        }
+        const qualifier = details.length ? ` (${details.join(', ')})` : '';
+        return `  ${count}x ${target}${qualifier}`;
+    });
 }
 
 export { WorkoutExerciseSummary };

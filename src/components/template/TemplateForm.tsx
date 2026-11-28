@@ -334,6 +334,7 @@ function TemplateForm(props: TemplateFormProps): JSX.Element {
                     <MetadataFields />
                     <WorkoutExerciseSummary
                         value={props.value}
+                        catalog={props.catalog}
                         unit={app.massUnit()}
                         onPress={(event) => {
                             summaryTrigger = event.currentTarget;

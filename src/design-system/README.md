@@ -67,9 +67,10 @@ Import controls from `src/components/Controls/index.ts`.
   names even when decorative headers are absent.
 - Use current-state summaries and short Edit/Delete/Duplicate actions. Keep common
   fields together in their editor. The saved-workout dialog puts More in the header
-  and the name, description, and gold exercise summary below. The dialog and
-  summary fit their content up to the available screen height. If more summary
-  rows remain, the last visible row reads `... more`. Tapping the summary opens
+  and the name, description, and gold exercise summary below. List each exercise
+  once in first-appearance order and count matching sets under its name. The
+  dialog and summary fit their content up to the available screen height. If more
+  summary rows remain, the last visible row reads `... more`. Tapping the summary opens
   the full-screen paginated Exercises dialog. Secondary choices and numeric pads
   can overlay their owning editor as a bounded child window.
 - Do not automatically focus input/textarea fields when a form opens. That opens
