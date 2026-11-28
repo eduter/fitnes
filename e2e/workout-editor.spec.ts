@@ -86,6 +86,39 @@ test('End returns to the existing Workouts history entry', async ({ page }) => {
     await expect(page).toHaveURL(/\/data$/);
 });
 
+test('keeps paired set fields and their legends on one line at the native NES width', async ({ page }) => {
+    await page.setViewportSize({ width: 256, height: 600 });
+    await importWorkouts(page);
+    await page.goto('/templates/preview-set-editor');
+    await openDialog(page, 'Edit workout')
+        .getByRole('button', { name: 'Edit exercises' })
+        .locator('.nes-button__label')
+        .tap();
+    await openDialog(page, 'Exercises')
+        .getByRole('article', { name: 'Set 2', exact: true })
+        .getByRole('button', { name: 'Edit', exact: true })
+        .locator('.nes-button__label')
+        .tap();
+    const editor = openDialog(page, 'Edit planned set');
+    await expect(editor.getByRole('heading', { name: 'Wrist curl' })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+
+    const rows = await editor.locator('.set-fields-row').evaluateAll((fields) =>
+        fields.map((row) =>
+            [...row.querySelectorAll('fieldset')].map((field) => ({
+                top: field.getBoundingClientRect().top,
+                legendHeight: field.querySelector('legend')?.getBoundingClientRect().height,
+            }))
+        )
+    );
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+        expect(row).toHaveLength(2);
+        expect(row[0].top).toBe(row[1].top);
+        expect(row.map((field) => field.legendHeight)).toEqual([16, 16]);
+    }
+});
+
 async function importWorkouts(page: Page): Promise<void> {
     await page.goto('/data');
     await page.locator('input[type="file"]').setInputFiles({
