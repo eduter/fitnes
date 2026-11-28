@@ -43,6 +43,7 @@ function NumberField(props: NumberFieldProps): JSX.Element {
             step={typeof props.step === 'number' ? props.step : 1}
             integerDigits={3}
             fractionDigits={props.fractionDigits ?? (props.step === 1 ? 0 : 2)}
+            trimLeadingZeroes={props.trimLeadingZeroes}
             disabled={props.disabled}
             popoverMount={document.getElementById('root') ?? undefined}
         />
@@ -55,6 +56,7 @@ interface NumberFieldProps {
     step?: number | string;
     disabled?: boolean;
     fractionDigits?: number;
+    trimLeadingZeroes?: boolean;
     onChange: (value: number) => void;
 }
 

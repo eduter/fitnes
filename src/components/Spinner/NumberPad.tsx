@@ -108,7 +108,7 @@ function NumberPad(props: NumberPadProps): JSX.Element {
                 <Button onPress={props.onEnd}>{dialogActionCopy.end}</Button>
             </div>
             <output class="nes-number-pad__announcement" aria-live="polite">
-                {props.label}: {formatMaskedNumber(props.value, props.mask)}
+                {props.label}: {props.displayValue}
             </output>
         </fieldset>
     );
@@ -119,6 +119,7 @@ interface NumberPadProps {
     label: string;
     value: number;
     mask: NumberMask;
+    displayValue: string;
     onChange: (value: number) => void;
     onEnd: () => void;
 }

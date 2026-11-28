@@ -14,6 +14,7 @@ import {
 import { draftResultFromPrescription } from '../domain/recordSession.ts';
 import { createSessionFromTemplate } from '../domain/session.ts';
 import type { WorkoutTemplate } from '../domain/workoutTemplate.ts';
+import { setEditorExamples } from './setEditorExamples.ts';
 import { workoutEditorSample } from './workoutEditorSample.ts';
 
 const seedKey = 'fitnes-preview-seeded-v1';
@@ -36,7 +37,7 @@ async function seedPreview(db: FitnesDB): Promise<void> {
 }
 
 /** Representative data covers external loads, bodyweight, per-side reps and timed sets. */
-function previewData(now: number, includeWorkoutEditor = false): DataExport {
+function previewData(now: number, includeEditorSamples = false): DataExport {
     const templates = [
         previewTemplate('strength', 'Strength A', 'Rows, pull-ups and core', [bentOverRow, pullUp, plank]),
         previewTemplate('full-body', 'Full body', 'A quick all-round session', [
@@ -71,29 +72,48 @@ function previewData(now: number, includeWorkoutEditor = false): DataExport {
         session.completedAt = session.startedAt + 35 * 60_000;
         return session;
     });
-
-    const editorSample = includeWorkoutEditor ? workoutEditorSample() : undefined;
+    const editorSamples = includeEditorSamples ? [workoutEditorSample(), setEditorSample()] : [];
     const exercises = new Map(
-        [...exampleExercises, ...(editorSample?.exercises ?? [])].map((exercise) => [exercise.id, exercise])
+        [...exampleExercises, ...editorSamples.flatMap((sample) => sample.exercises)].map((exercise) => [
+            exercise.id,
+            exercise,
+        ])
     );
 
     return {
         schemaVersion: 1,
         exercises: structuredClone([...exercises.values()]),
-        templates: editorSample ? [...templates, editorSample] : templates,
+        templates: [...templates, ...editorSamples],
         sessions,
         bodyweightMeasurements,
     };
+}
+
+function setEditorSample(): WorkoutTemplate {
+    const sample = previewTemplate(
+        'set-editor',
+        'Set editor review',
+        '16 exercises covering every field combination',
+        setEditorExamples,
+        1
+    );
+    for (const set of sample.sets) {
+        if (set.prescription.load.kind === 'bodyweightExternal') {
+            set.prescription.load.weight.value = -10;
+        }
+    }
+    return sample;
 }
 
 function previewTemplate(
     slug: string,
     name: string,
     description: string,
-    exercises: ExerciseDefinition[]
+    exercises: ExerciseDefinition[],
+    setsPerExercise = 3
 ): WorkoutTemplate {
     const sets = exercises.flatMap((exercise, exerciseIndex) =>
-        Array.from({ length: 3 }, (_, index) => {
+        Array.from({ length: setsPerExercise }, (_, index) => {
             const prescription = defaultPrescription(exercise);
             if (prescription.load.kind === 'external') {
                 prescription.load.weight.value = exercise.id === bentOverRow.id ? 40 : 10;
