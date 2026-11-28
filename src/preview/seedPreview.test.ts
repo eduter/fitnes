@@ -3,7 +3,7 @@ import { FitnesDB } from '../db/database.ts';
 import { parseDataExport } from '../domain/dataExport.ts';
 import { exampleExercises } from '../domain/examples.ts';
 import { previewData, seedPreview } from './seedPreview.ts';
-import { workoutEditorPreviewId } from './workoutEditorPreview.ts';
+import { workoutEditorPreviewId } from './workoutEditorSample.ts';
 
 const storage = new Map<string, string>();
 vi.stubGlobal('localStorage', {

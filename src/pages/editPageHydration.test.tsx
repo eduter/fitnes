@@ -82,16 +82,10 @@ afterEach(async () => {
     await waitFor(() => expect(window.history.state?.fitnesDialog).toBeUndefined());
 });
 
-async function openEditor(view: ReturnType<typeof render>, label: string): Promise<HTMLInputElement> {
-    const actions = view.container.querySelector('.template-form > .button-row');
-    fireEvent.click(
-        actions
-            ? within(actions as HTMLElement).getByRole('button', { name: label, exact: true })
-            : await view.findByRole('button', { name: label, exact: true })
-    );
-    const dialog = await within(document.body).findByRole('dialog');
-    fireEvent.animationEnd(dialog, { animationName: 'nes-popover-reveal' });
-    return within(document.body).getByLabelText('Name') as HTMLInputElement;
+async function openWorkoutEditor(): Promise<HTMLElement> {
+    const dialog = await screen.findByRole('dialog', { name: 'Edit workout' });
+    fireEvent.animationEnd(dialog);
+    return dialog;
 }
 
 describe('editor route hydration', () => {
@@ -107,33 +101,30 @@ describe('editor route hydration', () => {
 
     it('re-hydrates open template details when the route changes', async () => {
         const view = renderEditor(`/templates/${TEMPLATE_ID}`, '/templates/:id', TemplateEditPage);
-        await view.findByRole('heading', { name: 'Test day' });
-        const name = await openEditor(view, 'Details');
-        expect(name.value).toBe('Test day');
+        const dialog = await openWorkoutEditor();
+        expect(within(dialog).getByRole('textbox', { name: 'Name' })).toHaveProperty('value', 'Test day');
         view.history.set({ value: `/templates/${OTHER_TEMPLATE_ID}`, replace: false });
-        await waitFor(() => expect(name.value).toBe('Other day'));
+        await waitFor(() =>
+            expect(
+                within(screen.getByRole('dialog', { name: 'Edit workout' })).getByRole('textbox', { name: 'Name' })
+            ).toHaveProperty('value', 'Other day')
+        );
     });
 
     it('edits a template copy without modifying its source', async () => {
-        const view = renderAppAt(`/templates/${TEMPLATE_ID}`, () => (
+        renderAppAt(`/templates/${TEMPLATE_ID}`, () => (
             <>
                 <Route path="/templates" component={TemplateListPage} />
                 <Route path="/templates/:id" component={TemplateEditPage} />
             </>
         ));
-        await view.findByRole('heading', { name: 'Test day' });
-        fireEvent.click(
-            within(view.container.querySelector('.template-form > .button-row') as HTMLElement).getByRole('button', {
-                name: 'More',
-                exact: true,
-            })
-        );
+        const dialog = await openWorkoutEditor();
+        fireEvent.click(within(dialog).getByRole('button', { name: 'More', exact: true }));
         const menu = await screen.findByRole('dialog', { name: 'Workout actions' });
         fireEvent.animationEnd(menu);
         fireEvent.click(within(menu).getByRole('button', { name: 'Duplicate', exact: true }));
         fireEvent.animationEnd(menu);
-        await view.findByRole('heading', { name: 'Test day (copy)' });
-        const name = await openEditor(view, 'Details');
+        const name = await screen.findByDisplayValue('Test day (copy)');
         fireEvent.input(name, { target: { value: 'Copy template' } });
         await waitFor(async () => {
             const records = await listTemplates(db);

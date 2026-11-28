@@ -1,10 +1,11 @@
 import { defaultPrescription } from '../domain/defaultPrescription.ts';
 import { plank, pullUp } from '../domain/examples.ts';
 import { countBasisFor, type ExecutionMode, type ExerciseDefinition } from '../domain/exercise.ts';
-import { exerciseId, plannedSetId, sequenceEntryId } from '../domain/ids.ts';
+import { exerciseId, plannedSetId, sequenceEntryId, workoutTemplateId } from '../domain/ids.ts';
 import type { SetPrescription } from '../domain/prescription.ts';
 import type { WorkoutTemplate } from '../domain/workoutTemplate.ts';
-import { workoutEditorPreviewId } from './workoutEditorPreview.ts';
+
+const workoutEditorPreviewId = workoutTemplateId.assert('preview-workout-editor');
 
 /** A 12-exercise workout with two examples of grouped prescriptions. */
 function workoutEditorSample(): WorkoutTemplate {
@@ -79,4 +80,4 @@ function weightedReps(
     };
 }
 
-export { workoutEditorSample };
+export { workoutEditorPreviewId, workoutEditorSample };

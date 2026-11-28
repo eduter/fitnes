@@ -36,7 +36,7 @@ Import controls from `src/components/Controls/index.ts`.
 | TextArea | Notes / multiline entry | Put directly on the page or editor, with an appropriate `rows` bound. Native editing/keyboard on deliberate interaction. Do not add a Notes action that opens an extra nested dialog by default. A future truncated-copy/ellipsis editor requires a concrete need and owner review; it is not a second current component variant. |
 | Popover | Choice lists, bounded editors, child windows | Fixed opaque frame inside a stepped overflow viewport, anchor clamping and modal stack. Only top window is interactive. Outside/Escape/browser Back closes it and restores parent focus; Back dismisses the top window rather than leaving the page. Default focus is the dialog surface, never the first text input. Explicit safe-control initial focus is supported for choice/number selection. |
 | ConfirmDialog | Destructive confirmation | Message with Yes / No. Only Yes invokes the action. Outside/Escape cancels. Subject is snapshotted at opening and retained through closing. |
-| PagedWindow | Page-level lists that do not fit available height | Footer arrows close to fixed-width page numbers; up/down swipe for next/previous. One brief black redraw (skipped for reduced motion). Never inside a Popover or other dialog; this is checked at runtime. |
+| PagedWindow | Page-level lists and the full-screen workout Exercises dialog | Footer arrows close to fixed-width page numbers; up/down swipe for next/previous. One brief black redraw (skipped for reduced motion). The Exercises dialog opts in and puts End at the right of the same footer. Bounded dialogs cannot paginate. |
 | SteelPanel / BottomTabs | Adopted top-level art/navigation | Separate material assets under their existing component directories. Do not replace the plain field/window frame with SteelPanel everywhere. Full app compositions still need review/proof. |
 
 ## Composition rules
@@ -64,9 +64,11 @@ Import controls from `src/components/Controls/index.ts`.
 - A popup choice menu contains only options. Multi-choice adds End at the bottom
   right. Numeric pads have no visible header and close with End. Signed load fields include a sign key beside the digit slots; other quantities stay nonnegative. Keep accessible
   names even when decorative headers are absent.
-- Use current-state summaries and short Edit/Delete/Duplicate actions. Edit
-  opens one bounded form; do not paginate a modal. Put common fields together.
-  Secondary choices/numeric pads may overlay that form as a child window.
+- Use current-state summaries and short Edit/Delete/Duplicate actions. Keep common
+  fields together in their editor. The saved-workout dialog puts More in the header
+  and the name, description, and gold exercise summary below. The summary opens
+  a full-screen paginated Exercises dialog. Secondary choices and numeric pads
+  can overlay their owning editor as a bounded child window.
 - Do not automatically focus input/textarea fields when a form opens. That opens
   the phone keyboard and displaces useful controls. Default dialog-surface focus
   preserves keyboard access without invoking text entry. A user may explicitly
@@ -171,7 +173,7 @@ constraints. Window borders use native PNG corners and repeated edge strips;
 long stretched border-image edges corrupt their paint under Chromium zoom.
 Scroll only the inner form, without repositioning its frame on its
 own scroll events. Viewport/ancestor changes still reposition nested windows.
-Stacked parent windows retain their frame and footer throughout child animations. Pagination belongs only to the underlying page.
+Stacked parent windows retain their frame and footer throughout child animations.
 
 MoveButton's shaft arrow points toward a destination bar. It means reorder,
 whereas the small filled spinner triangles mean increment/decrement. Workout

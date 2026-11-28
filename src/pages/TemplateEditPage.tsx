@@ -1,9 +1,9 @@
-import { A, useParams, useSearchParams } from '@solidjs/router';
+import { A, useParams } from '@solidjs/router';
 import { createEffect, createSignal, type JSX, Show } from 'solid-js';
 import { useAppData } from '../app/AppData.tsx';
 import { DraftGuard } from '../app/DraftGuard.tsx';
 import { useDataBarrier } from '../app/dataBarrier.ts';
-import { Button, ConfirmDialog, DialogActions, DialogTitle, Popover } from '../components/Controls/index.ts';
+import { Button, ConfirmDialog, DialogActions, Popover } from '../components/Controls/index.ts';
 import { PageHeader } from '../components/PageHeader.tsx';
 import { TemplateForm } from '../components/template/TemplateForm.tsx';
 import { ValidationErrors } from '../components/ValidationErrors.tsx';
@@ -11,7 +11,6 @@ import { duplicateWorkoutTemplate } from '../domain/duplicateWorkoutTemplate.ts'
 import { generateWorkoutTemplateId } from '../domain/generateIds.ts';
 import type { ValidationIssue } from '../domain/validation.ts';
 import type { WorkoutTemplate } from '../domain/workoutTemplate.ts';
-import { workoutEditorLayout } from '../preview/workoutEditorPreview.ts';
 import { useAppNavigate } from '../routing/navigation.ts';
 import { TemplateListPage } from './TemplateListPage.tsx';
 
@@ -19,11 +18,9 @@ import { TemplateListPage } from './TemplateListPage.tsx';
 function TemplateEditPage(): JSX.Element {
     useDataBarrier(() => true);
     const params = useParams();
-    const [search] = useSearchParams();
     const nav = useAppNavigate();
     const app = useAppData();
     const isNew = () => params.id === undefined;
-    const layout = () => workoutEditorLayout(params.id, search.layout);
 
     const [discarded, setDiscarded] = createSignal(false);
     const [confirming, setConfirming] = createSignal(false);
@@ -112,7 +109,7 @@ function TemplateEditPage(): JSX.Element {
             await app.saveTemplate({ ...edit, id: copy.id });
         }
 
-        nav.toWorkout(copy.id, layout());
+        nav.toWorkout(copy.id);
     }
 
     async function remove(): Promise<void> {
@@ -126,11 +123,7 @@ function TemplateEditPage(): JSX.Element {
         hydratedFor() !== undefined && !isNew() && !app.templates().some((template) => template.id === params.id);
     const end = () => nav.toWorkoutsList();
 
-    function WorkoutForm(): JSX.Element {
-        const dialog = () => {
-            const selected = layout();
-            return selected ? { layout: selected, onEnd: end } : undefined;
-        };
+    function WorkoutForm(props: { onEnd?: () => void }): JSX.Element {
         return (
             <TemplateForm
                 onDuplicate={created() ? () => void duplicate() : undefined}
@@ -140,7 +133,7 @@ function TemplateEditPage(): JSX.Element {
                 catalog={app.exercises()}
                 errors={errors()}
                 onChange={(next, nextErrors) => void persist(next, nextErrors)}
-                dialog={dialog()}
+                onEnd={props.onEnd}
             />
         );
     }
@@ -194,7 +187,7 @@ function TemplateEditPage(): JSX.Element {
                 onConfirm={() => void remove()}
                 mount={document.getElementById('root') ?? undefined}
             />
-            <Show when={layout() && !missing()} fallback={<EditorPage />}>
+            <Show when={!isNew() && !missing()} fallback={<EditorPage />}>
                 <TemplateListPage />
                 <Popover
                     open={hydratedFor() === routeKey() && created()}
@@ -211,8 +204,7 @@ function TemplateEditPage(): JSX.Element {
                     mount={document.getElementById('root') ?? undefined}
                 >
                     <div class="workout-edit-dialog">
-                        <DialogTitle>{layout() === 'summary' ? 'Edit workout' : draft().name || 'Workout'}</DialogTitle>
-                        <WorkoutForm />
+                        <WorkoutForm onEnd={end} />
                     </div>
                 </Popover>
             </Show>

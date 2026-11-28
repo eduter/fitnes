@@ -9,7 +9,6 @@ import type { TrackingTiming } from '../../domain/trackingTiming.ts';
 import type { ValidationIssue } from '../../domain/validation.ts';
 import type { PlannedSet, WorkoutTemplate } from '../../domain/workoutTemplate.ts';
 import { withExecutionTiming } from '../../domain/workoutTiming.ts';
-import type { WorkoutEditorLayout } from '../../preview/workoutEditorPreview.ts';
 import {
     Button,
     type ButtonProps,
@@ -39,7 +38,7 @@ interface TemplateFormProps {
     onDuplicate?: () => void;
     onDelete?: () => void;
     duplicating?: boolean;
-    dialog?: { layout: WorkoutEditorLayout; onEnd: () => void };
+    onEnd?: () => void;
 }
 
 /** Edit a template's metadata, planned sets, and execution sequence. */
@@ -207,11 +206,11 @@ function TemplateForm(props: TemplateFormProps): JSX.Element {
     }
 
     function ExerciseList(): JSX.Element {
-        const listOnly = () => props.dialog?.layout === 'summary';
+        const inDialog = () => !!props.onEnd;
         return (
-            <div class="template-form" classList={{ 'template-form--dialog': !!props.dialog }}>
+            <div class="template-form" classList={{ 'template-form--dialog': inDialog() }}>
                 <div class="button-row">
-                    <Show when={!listOnly()}>
+                    <Show when={!inDialog()}>
                         <Button
                             onPress={(event) => {
                                 trigger = event.currentTarget;
@@ -231,26 +230,22 @@ function TemplateForm(props: TemplateFormProps): JSX.Element {
                     >
                         Add rest
                     </Button>
-                    <Show when={!listOnly()}>
+                    <Show when={!inDialog()}>
                         <Button onPress={showMore}>More</Button>
                     </Show>
                 </div>
                 <ValidationErrors errors={props.errors} />
-                <Show when={!listOnly()}>
-                    <SectionHeading>{props.dialog ? 'Exercises' : 'Sequence'}</SectionHeading>
+                <Show when={!inDialog()}>
+                    <SectionHeading>Sequence</SectionHeading>
                 </Show>
                 <PagedList
-                    label={`${listOnly() ? 'Workout exercises' : props.dialog ? 'Exercises' : 'Sets'} in ${props.value.id}`}
+                    label={`${inDialog() ? 'Workout exercises' : 'Sets'} in ${props.value.id}`}
                     items={props.value.sequence.map((entry) => entry.id)}
-                    rowHeight={props.dialog ? 56 : 64}
+                    rowHeight={inDialog() ? 56 : 64}
                     empty="No sets. Add an exercise to begin."
                     dialogActions={
-                        props.dialog && (
-                            <DialogActions
-                                kind="end"
-                                pressOnClick
-                                onConfirm={() => (listOnly() ? setExercisesOpen(false) : props.dialog?.onEnd())}
-                            />
+                        inDialog() && (
+                            <DialogActions kind="end" pressOnClick onConfirm={() => setExercisesOpen(false)} />
                         )
                     }
                 >
@@ -262,16 +257,16 @@ function TemplateForm(props: TemplateFormProps): JSX.Element {
                             props.value.exercises.find((candidate) => candidate.id === set()?.exerciseId);
                         return (
                             <article
-                                classList={{ 'template-set--indented': !!props.dialog }}
+                                classList={{ 'template-set--indented': inDialog() }}
                                 aria-label={`${entry()?.restSeconds !== undefined ? 'Rest' : 'Set'} ${index() + 1}`}
                             >
-                                <Show when={props.dialog}>
+                                <Show when={inDialog()}>
                                     <span class="template-set__number" aria-hidden="true">
                                         {index() + 1}.
                                     </span>
                                 </Show>
                                 <p>
-                                    <Show when={!props.dialog}>{index() + 1}. </Show>
+                                    <Show when={!inDialog()}>{index() + 1}. </Show>
                                     {entry()?.restSeconds !== undefined
                                         ? `Rest ${entry()?.restSeconds}s`
                                         : (exercise()?.name ?? 'Unknown exercise')}
@@ -328,8 +323,14 @@ function TemplateForm(props: TemplateFormProps): JSX.Element {
 
     return (
         <>
-            <Show when={props.dialog?.layout === 'summary'} fallback={<ExerciseList />}>
+            <Show when={props.onEnd} fallback={<ExerciseList />}>
                 <div class="template-form editor-fields workout-edit-details">
+                    <header class="workout-edit-details__header">
+                        <DialogTitle>Edit workout</DialogTitle>
+                        <Button onPress={showMore} aria-haspopup="dialog">
+                            More
+                        </Button>
+                    </header>
                     <MetadataFields />
                     <WorkoutExerciseSummary
                         value={props.value}
@@ -340,10 +341,7 @@ function TemplateForm(props: TemplateFormProps): JSX.Element {
                         }}
                     />
                     <ValidationErrors errors={props.errors} />
-                    <div class="workout-edit-details__actions">
-                        <Button onPress={showMore}>More</Button>
-                        <DialogActions kind="end" pressOnClick onConfirm={() => props.dialog?.onEnd()} />
-                    </div>
+                    <DialogActions kind="end" pressOnClick onConfirm={() => props.onEnd?.()} />
                 </div>
                 <Popover
                     open={exercisesOpen()}

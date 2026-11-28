@@ -6,7 +6,8 @@
     min-block-size: 128px;
 }
 
-.workout-edit-dialog > .nes-dialog-title {
+.workout-edit-dialog > .nes-dialog-title,
+.workout-edit-details__header > .nes-dialog-title {
     flex: none;
     font-size: 24px;
     line-height: 24px;
@@ -20,10 +21,6 @@
 
 .template-form--dialog > .button-row {
     flex: none;
-}
-
-.template-form--dialog > .nes-section-heading {
-    margin: 4px 0 0;
 }
 
 .template-form--dialog .paged-list__row {
@@ -52,6 +49,17 @@
     margin-block-start: auto;
 }
 
+.workout-edit-details__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.workout-edit-details__header .nes-button {
+    align-self: center;
+}
+
 .workout-edit-details > .nes-text-area {
     min-inline-size: 0;
 }
@@ -74,15 +82,4 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     scrollbar-color: var(--nes-muted) var(--nes-ground);
-}
-
-.workout-edit-details__actions {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-}
-
-.workout-edit-details__actions .nes-dialog-actions {
-    margin: 0;
 }

@@ -1,9 +1,8 @@
-import { type JSX, Show } from 'solid-js';
+import type { JSX } from 'solid-js';
 import { useAppData } from '../app/AppData.tsx';
 import { Button } from '../components/Controls/index.ts';
 import { PagedList } from '../components/PagedList.tsx';
 import { PageHeader } from '../components/PageHeader.tsx';
-import { workoutEditorLayout } from '../preview/workoutEditorPreview.ts';
 import { useAppNavigate } from '../routing/navigation.ts';
 
 /** Browse saved templates with room for the available phone height. */
@@ -22,9 +21,6 @@ function TemplateListPage(): JSX.Element {
                         </p>
                         <div class="button-row">
                             <Button onPress={() => nav.toWorkout(item.id)}>Edit</Button>
-                            <Show when={workoutEditorLayout(item.id, undefined)}>
-                                <Button onPress={() => nav.toWorkout(item.id, 'summary')}>Edit summary</Button>
-                            </Show>
                             <Button onPress={() => nav.toStartSession(item.id)}>Start</Button>
                         </div>
                     </article>
