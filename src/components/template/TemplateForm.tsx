@@ -66,6 +66,7 @@ function TemplateForm(props: TemplateFormProps): JSX.Element {
             id: overrides.id ?? props.value.id,
             name: overrides.name ?? props.value.name,
             description: overrides.description ?? props.value.description,
+            autoAdvance: overrides.autoAdvance ?? props.value.autoAdvance,
             catalog: props.catalog,
             sets: overrides.sets ?? props.value.sets,
             sequence: overrides.sequence ?? props.value.sequence,
@@ -200,6 +201,16 @@ function TemplateForm(props: TemplateFormProps): JSX.Element {
                     label="Description"
                     value={props.value.description ?? ''}
                     onChange={(description) => rebuild({ description })}
+                />
+                <OptionPicker
+                    label="Auto-advance"
+                    value={props.value.autoAdvance ? 'On' : 'Off'}
+                    options={[
+                        { value: 'Off', label: 'Off' },
+                        { value: 'On', label: 'On' },
+                    ]}
+                    onChange={(value) => rebuild({ autoAdvance: value === 'On' })}
+                    popoverMount={document.getElementById('root') ?? undefined}
                 />
             </>
         );

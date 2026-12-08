@@ -57,6 +57,7 @@ function SessionPage(): JSX.Element {
     const [confirming, setConfirming] = createSignal<'delete' | 'complete'>();
     const [busy, setBusy] = createSignal(false);
     const [reviewing, setReviewing] = createSignal(false);
+    const [reopenedStep, setReopenedStep] = createSignal<SequenceEntryId>();
     const activeEntry = createMemo(() =>
         session()?.snapshot.sequence.find((entry) =>
             entry.restSeconds !== undefined
@@ -166,15 +167,25 @@ function SessionPage(): JSX.Element {
         if (!current || current.completedAt !== undefined) {
             return;
         }
-        const index = activeEntry()
-            ? current.snapshot.sequence.findIndex((entry) => entry.id === activeEntry()?.id)
+        const active = activeEntry();
+        const index = active
+            ? current.snapshot.sequence.findIndex((entry) => entry.id === active.id)
             : current.snapshot.sequence.length;
         const previous = current.snapshot.sequence[index - 1];
         if (!previous) {
             return;
         }
         setBusy(true);
+        setReopenedStep(previous.id);
         await clear(previous.id);
+        if (current.snapshot.autoAdvance && active && activeEntry()?.id === previous.id) {
+            // Returning to this step through auto-advance should start a fresh timer
+            try {
+                localStorage.removeItem(`fitnes-guided:${current.id}:${active.id}`);
+            } catch {
+                /* The live timer can continue without local storage */
+            }
+        }
         setBusy(false);
     }
 
@@ -432,6 +443,8 @@ function SessionPage(): JSX.Element {
                                         previous={previous()[id]}
                                         index={current().snapshot.sequence.findIndex((entry) => entry.id === id)}
                                         count={plannedCount()}
+                                        autoAdvance={current().snapshot.autoAdvance}
+                                        waitForStart={reopenedStep() === id}
                                         unit={app.massUnit()}
                                         nextName={(() => {
                                             const index = current().snapshot.sequence.findIndex(

@@ -190,8 +190,13 @@ function GuidedSession(props: GuidedSessionProps): JSX.Element {
             setDraft(perSide() ? withSideCount(withSideCount(value, 'left', 0), 'right', 0) : withTotalCount(value, 0));
         }
         if (!skipped && separateSides() && side() === 'left') {
-            setSide('right');
-            reset();
+            batch(() => {
+                setSide('right');
+                reset();
+            });
+            if (props.autoAdvance) {
+                start();
+            }
             return;
         }
         setBusy(true);
@@ -233,6 +238,9 @@ function GuidedSession(props: GuidedSessionProps): JSX.Element {
             setNow(Date.now());
             if (done()) {
                 pause();
+                if (props.autoAdvance) {
+                    void log();
+                }
             }
         }, 50);
         function visible(): void {
@@ -241,8 +249,11 @@ function GuidedSession(props: GuidedSessionProps): JSX.Element {
             }
         }
         document.addEventListener('visibilitychange', visible);
-        // Rest starts at the transition immediately following the previous persisted step.
-        if (rest() && !started()) {
+        // An automatic workout needs an initial Start and waits again after Previous.
+        const startOnEntry = props.autoAdvance
+            ? props.index > 0 && !props.waitForStart && !restored
+            : rest() && !started();
+        if (startOnEntry) {
             start();
         }
         onCleanup(() => {
@@ -561,6 +572,8 @@ interface GuidedSessionProps {
     index: number;
     count: number;
     nextName?: string;
+    autoAdvance?: boolean;
+    waitForStart?: boolean;
     unit: WeightUnit;
     onLog: (draft: ActualResult | undefined) => Promise<boolean>;
     onPrevious?: () => Promise<void>;

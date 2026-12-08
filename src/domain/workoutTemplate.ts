@@ -47,6 +47,7 @@ const workoutTemplate = type({
     id: workoutTemplateId,
     name: 'string > 0',
     'description?': 'string',
+    'autoAdvance?': 'boolean',
     schemaVersion: '1',
     exercises: exerciseDefinition.array(),
     // Read compatibility only; validation converts this older field to sparse set timing.

@@ -18,9 +18,10 @@ function normalizeWorkoutTiming(template: WorkoutTemplate): WorkoutTemplate {
     return copy;
 }
 
-/** History preserves planned work and performance, but not execution-only preparation or pace. */
+/** Remove execution-only settings from the historical plan snapshot. */
 function withoutExecutionTiming(template: WorkoutTemplate): WorkoutTemplate {
     const copy = normalizeWorkoutTiming(template);
+    delete copy.autoAdvance;
     for (const exercise of copy.exercises) {
         delete exercise.timing;
     }
@@ -38,6 +39,11 @@ function withExecutionTiming(
 ): WorkoutTemplate {
     const copy = normalizeWorkoutTiming(snapshot);
     const plan = source ? normalizeWorkoutTiming(source) : undefined;
+    if (plan?.autoAdvance) {
+        copy.autoAdvance = true;
+    } else if (plan) {
+        delete copy.autoAdvance;
+    }
     for (const exercise of copy.exercises) {
         const definition =
             catalog.find((candidate) => candidate.id === exercise.id) ??

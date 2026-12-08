@@ -27,8 +27,13 @@ including circuits, supersets, and interleaved exercises. Do not constrain the
 sequence by grouping sets by exercise. Rest depends on the surrounding work;
 it is distinct from preparation time for getting into position.
 
-Historical records represent actual performance. Preparation and repetition
-pace are execution settings, not historical performance.
+Workouts default to manual advancement. The workout editor offers an
+Auto-advance choice for continuous routines such as timed finger training.
+After Start, finish each set, side and planned rest automatically. The owner
+can pause the timer or reopen the preceding step.
+
+Historical records represent actual performance. Preparation, repetition
+pace and auto-advance are execution settings, not historical performance.
 
 Preserve the owner's real workout data and existing preview data when changing
 storage or deployments. Moving to another origin requires an explicit data
