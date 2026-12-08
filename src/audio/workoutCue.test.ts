@@ -22,14 +22,14 @@ it('does not repeat ticks on pause/resume or replay restored work', () => {
     expect(workoutCue(ready, { ...active, count: 0 })).toBe('start');
 });
 
-it('keeps rest silent until the last three seconds and still signals completion', () => {
+it('plays only the completion cue during rest', () => {
     const rest = { ...ready, rest: true, phase: 'active' as const, count: 60 };
     const running = { ...rest, started: true, running: true };
     expect(workoutCue(rest, running)).toBeUndefined();
     expect(workoutCue(running, { ...running, count: 59 })).toBeUndefined();
     for (const count of [3, 2, 1]) {
-        expect(workoutCue({ ...running, count: count + 1 }, { ...running, count })).toBe('tick');
+        expect(workoutCue({ ...running, count: count + 1 }, { ...running, count })).toBeUndefined();
     }
-    expect(workoutCue(rest, { ...running, count: 3 })).toBe('tick');
+    expect(workoutCue(rest, { ...running, count: 3 })).toBeUndefined();
     expect(workoutCue({ ...running, count: 1 }, { ...running, phase: 'done', count: 0 })).toBe('complete');
 });

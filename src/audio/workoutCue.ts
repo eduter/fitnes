@@ -6,11 +6,8 @@ function workoutCue(previous: WorkoutSoundState | undefined, current: WorkoutSou
     if (current.phase === 'done') {
         return previous.started && previous.phase !== 'done' ? 'complete' : undefined;
     }
-    if (!current.running) {
+    if (!current.running || current.rest) {
         return undefined;
-    }
-    if (current.rest) {
-        return current.count <= 3 && (!previous.started || current.count !== previous.count) ? 'tick' : undefined;
     }
     if (current.phase === 'active' && (!previous.started || previous.phase === 'prep')) {
         return 'start';

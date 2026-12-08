@@ -18,9 +18,8 @@ Focus the training experience on the current set.
 
 Workout sounds provide preparation, start, repetition/second pacing, and
 completion cues so the owner can follow a session without watching the screen.
-During rest, play ticks only in the final three seconds and keep the completion
-cue. Keep workout volume configurable, including silence. App-wide sound
-effects and music remain undecided.
+During rest, play only the completion cue. Keep workout volume configurable,
+including silence. App-wide sound effects and music remain undecided.
 
 Workouts must support any ordered sequence of individual sets and rest,
 including circuits, supersets, and interleaved exercises. Do not constrain the
