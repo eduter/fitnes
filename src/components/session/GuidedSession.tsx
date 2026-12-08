@@ -380,7 +380,7 @@ function GuidedSession(props: GuidedSessionProps): JSX.Element {
                 </div>
                 <div class="live-guided__log">
                     <div class="live-guided__result">
-                        <Show when={done() && !rest()}>
+                        <Show when={!props.autoAdvance && done() && !rest()}>
                             <ResultNumberField
                                 label={perSide() ? `Actual ${side()}` : timed() ? 'Actual seconds' : 'Actual reps'}
                                 value={resultValue()}
