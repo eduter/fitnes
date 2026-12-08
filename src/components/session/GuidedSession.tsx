@@ -58,6 +58,7 @@ function GuidedSession(props: GuidedSessionProps): JSX.Element {
     let lastSoundUpdate = Date.now();
     createEffect(() => {
         const current: WorkoutSoundState = {
+            rest: rest(),
             started: started(),
             running: running(),
             phase: position().phase,

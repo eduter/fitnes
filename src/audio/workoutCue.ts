@@ -9,6 +9,9 @@ function workoutCue(previous: WorkoutSoundState | undefined, current: WorkoutSou
     if (!current.running) {
         return undefined;
     }
+    if (current.rest) {
+        return current.count <= 3 && (!previous.started || current.count !== previous.count) ? 'tick' : undefined;
+    }
     if (current.phase === 'active' && (!previous.started || previous.phase === 'prep')) {
         return 'start';
     }
@@ -20,6 +23,7 @@ function workoutCue(previous: WorkoutSoundState | undefined, current: WorkoutSou
 
 /** Counter snapshot shared by timed and repetition-based guidance. */
 interface WorkoutSoundState {
+    rest?: boolean;
     started: boolean;
     running: boolean;
     phase: 'prep' | 'active' | 'done';
