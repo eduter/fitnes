@@ -25,7 +25,7 @@ describe('Spinner', () => {
         press(screen.getByRole('button', { name: 'Increase Weight' }));
         expect(value()).toBe(0.3);
         expect((screen.getByRole('button', { name: 'Increase Weight' }) as HTMLButtonElement).disabled).toBe(true);
-        expect(screen.getByRole('button', { name: /Weight: 000.30/ })).toBeTruthy();
+        expect(screen.getByRole('button', { name: /Weight: 0.30/ })).toBeTruthy();
         press(screen.getByRole('button', { name: 'Decrease Weight' }));
         expect(value()).toBe(0.2);
     });
@@ -97,7 +97,7 @@ describe('Spinner', () => {
                 max={0.99}
             />
         ));
-        press(screen.getByRole('button', { name: /Lower: 00.01/ }));
+        press(screen.getByRole('button', { name: /Lower: 0.01/ }));
         press(screen.getByRole('button', { name: 'Digit 0' }));
         expect(lowerValue()).toBe(0.01);
         cleanup();
@@ -114,7 +114,7 @@ describe('Spinner', () => {
                 max={0.99}
             />
         ));
-        press(screen.getByRole('button', { name: /Upper: 00.99/ }));
+        press(screen.getByRole('button', { name: /Upper: 0.99/ }));
         press(screen.getByRole('button', { name: 'Digit 9' }));
         expect(upperValue()).toBe(0.99);
     });
@@ -131,7 +131,7 @@ describe('Spinner', () => {
                 fractionDigits={2}
             />
         ));
-        const opener = screen.getByRole('button', { name: /Weight: 060.00/ });
+        const opener = screen.getByRole('button', { name: /Weight: 60.00/ });
         press(opener);
         const dialog = screen.getByRole('dialog', { name: 'Edit Weight' });
         fireEvent.animationEnd(dialog, { animationName: 'nes-popover-reveal' });

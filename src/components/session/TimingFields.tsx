@@ -22,7 +22,6 @@ function TimingFields(props: TimingFieldsProps): JSX.Element {
                         max={field === 'prepSeconds' ? 999 : 99.9}
                         integerDigits={field === 'prepSeconds' ? 3 : 2}
                         fractionDigits={field === 'prepSeconds' ? 0 : 1}
-                        trimLeadingZeroes={props.sparse}
                         step={field === 'prepSeconds' ? 1 : 0.1}
                         onChange={(value) => change(field, value)}
                         popoverMount={document.getElementById('root') ?? undefined}

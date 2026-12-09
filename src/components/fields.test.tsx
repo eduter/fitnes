@@ -20,7 +20,7 @@ describe('quantity fields', () => {
         const view = render(() => <CompactNumberField label="Row weight" value={value()} onChange={setValue} />);
         fireEvent.click(view.getByRole('button', { name: 'Increase Row weight' }));
         expect(value()).toBe(40.25);
-        expect(view.getByRole('button', { name: /Row weight: 040.25. Edit number/ })).toBeTruthy();
+        expect(view.getByRole('button', { name: /Row weight: 40.25. Edit number/ })).toBeTruthy();
     });
 
     it('keeps integer reps and respects their lower bound', () => {

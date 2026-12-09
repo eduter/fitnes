@@ -109,6 +109,6 @@ it('steps Workout SFX volume by ten, persists it, and bounds the spinner at 0 an
     expect(screen.getByRole('button', { name: 'Decrease Workout SFX volume (%)' }).hasAttribute('disabled')).toBe(true);
     cleanup();
     renderSettings();
-    expect(screen.getByRole('button', { name: /Workout SFX volume.*000.*Edit number/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Workout SFX volume.*0.*Edit number/ })).toBeTruthy();
     setSfxVolume(100);
 });

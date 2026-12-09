@@ -46,7 +46,7 @@ it.each([
     fireEvent.animationEnd(confirm);
     fireEvent.click(within(confirm).getByRole('button', { name: 'No', exact: true }));
     fireEvent.animationEnd(confirm);
-    expect(within(editor).getByRole('button', { name: 'Weight (kg): 080.2. Edit number' })).toBeTruthy();
+    expect(within(editor).getByRole('button', { name: 'Weight (kg): 80.2. Edit number' })).toBeTruthy();
     leave();
     const next = await screen.findByRole('dialog', { name: 'Discard unsaved changes?' });
     fireEvent.animationEnd(next);

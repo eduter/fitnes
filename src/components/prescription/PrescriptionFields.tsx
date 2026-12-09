@@ -104,7 +104,6 @@ function PrescriptionFields(props: PrescriptionFieldsProps): JSX.Element {
                     fallback={
                         <NumberField
                             label={perSide() ? 'Secs/side' : exerciseCopy.units.duration}
-                            trimLeadingZeroes
                             min={0.1}
                             value={
                                 props.value.measurement.measurement === 'duration'
@@ -117,7 +116,6 @@ function PrescriptionFields(props: PrescriptionFieldsProps): JSX.Element {
                 >
                     <NumberField
                         label={perSide() ? 'Reps/side' : exerciseCopy.units.repetitions}
-                        trimLeadingZeroes
                         min={1}
                         step={1}
                         value={props.value.measurement.measurement === 'repetitions' ? props.value.measurement.reps : 8}
@@ -127,7 +125,6 @@ function PrescriptionFields(props: PrescriptionFieldsProps): JSX.Element {
                 <Show when={hasAddedLoad()}>
                     <NumberField
                         label={`Add. load (${app.massUnit()})`}
-                        trimLeadingZeroes
                         min={-999.99}
                         value={
                             props.value.load.kind === 'external' || props.value.load.kind === 'bodyweightExternal'

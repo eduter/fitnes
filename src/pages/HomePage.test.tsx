@@ -76,7 +76,7 @@ describe('home actions', () => {
         const dialog = await view.findByRole('dialog');
         fireEvent.animationEnd(dialog, { animationName: 'nes-popover-reveal' });
         fireEvent.click(within(dialog).getByRole('button', { name: 'Increase Weight (kg)' }));
-        expect(within(dialog).getByRole('button', { name: 'Weight (kg): 080.2. Edit number' })).toBeTruthy();
+        expect(within(dialog).getByRole('button', { name: 'Weight (kg): 80.2. Edit number' })).toBeTruthy();
         fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
         fireEvent.animationEnd(dialog, { animationName: 'nes-popover-hide' });
         expect(await db.bodyweightMeasurements.count()).toBe(8);
@@ -127,6 +127,6 @@ it('asks before discarding a changed reading on outside or Escape dismissal', as
     fireEvent.animationEnd(confirm);
     fireEvent.click(within(confirm).getByRole('button', { name: 'No', exact: true }));
     fireEvent.animationEnd(confirm);
-    expect(within(editor).getByRole('button', { name: 'Weight (kg): 080.2. Edit number' })).toBeTruthy();
+    expect(within(editor).getByRole('button', { name: 'Weight (kg): 80.2. Edit number' })).toBeTruthy();
     expect(await db.bodyweightMeasurements.count()).toBe(8);
 });

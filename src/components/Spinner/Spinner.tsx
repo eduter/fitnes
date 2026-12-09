@@ -8,7 +8,7 @@ import { formatMaskedNumber, type NumberMask, stepNumber } from './numberMask.ts
 import '../../styles/controls.css';
 import './Spinner.css';
 
-/** A controlled fixed-mask quantity with borderless steps and an animated number-pad popover. */
+/** A controlled quantity with fixed keypad capacity and borderless steps and an animated number-pad popover. */
 function Spinner(props: SpinnerProps): JSX.Element {
     const [local, rest] = splitProps(props, [
         'label',
@@ -19,7 +19,6 @@ function Spinner(props: SpinnerProps): JSX.Element {
         'max',
         'integerDigits',
         'fractionDigits',
-        'trimLeadingZeroes',
         'disabled',
         'popoverMount',
         'class',
@@ -79,7 +78,7 @@ function Spinner(props: SpinnerProps): JSX.Element {
     });
     const displayValue = () => {
         const padded = formatMaskedNumber(local.value, mask());
-        return local.trimLeadingZeroes ? padded.replace(/^(-?)0+(?=\d)/, '$1') : padded;
+        return padded.replace(/^(-?)0+(?=\d)/, '$1');
     };
     const adjust = (direction: 1 | -1) => local.onChange(stepNumber(local.value, local.step ?? 1, direction, mask()));
 
@@ -176,7 +175,6 @@ interface SpinnerProps extends Omit<JSX.FieldsetHTMLAttributes<HTMLFieldSetEleme
     max?: number;
     integerDigits?: number;
     fractionDigits?: number;
-    trimLeadingZeroes?: boolean;
     disabled?: boolean;
     popoverMount?: HTMLElement;
 }
