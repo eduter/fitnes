@@ -254,11 +254,7 @@ function TemplateForm(props: TemplateFormProps): JSX.Element {
                     items={props.value.sequence.map((entry) => entry.id)}
                     rowHeight={inDialog() ? 56 : 64}
                     empty="No sets. Add an exercise to begin."
-                    dialogActions={
-                        inDialog() && (
-                            <DialogActions kind="end" pressOnClick onConfirm={() => setExercisesOpen(false)} />
-                        )
-                    }
+                    dialogActions={inDialog() && <DialogActions kind="end" onConfirm={() => setExercisesOpen(false)} />}
                 >
                     {(id) => {
                         const entry = () => props.value.sequence.find((item) => item.id === id);
@@ -353,7 +349,7 @@ function TemplateForm(props: TemplateFormProps): JSX.Element {
                         }}
                     />
                     <ValidationErrors errors={props.errors} />
-                    <DialogActions kind="end" pressOnClick onConfirm={() => props.onEnd?.()} />
+                    <DialogActions kind="end" onConfirm={() => props.onEnd?.()} />
                 </div>
                 <Popover
                     open={exercisesOpen()}

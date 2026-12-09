@@ -55,8 +55,9 @@ Import controls from `src/components/Controls/index.ts`.
   SteelPanel uses fixed 8×8 corners and repeated 8×8 straight-edge tiles, with no
   stretching of the frame artwork.
 - Action buttons size to their text and use a single verb where its meaning is
-  clear. Give pagination arrows and the full-screen workout dialogs' End buttons
-  larger touch targets. Keep pointer input on the visible label or icon for other
+  clear. Give pagination arrows and all DialogActions footer buttons larger touch
+  targets. Footer actions activate after a completed click, so scrolling cannot
+  dismiss an editor or commit its draft. Keep pointer input on the visible label or icon for other
   action buttons and leave row backgrounds passive.
 - Page titles use 32px copper type, item names and body copy use 16px type, and
   actions use 16px gold uppercase type. Separate list rows with a thin steel rule.
@@ -167,7 +168,7 @@ vertical insets; native single-line text is lifted two pixels above browser cent
 
 Planned set editors use 240 logical pixels so target/load and prep/rep time can
 share rows. Sides stretches the existing OptionPicker frame across the form.
-Set spinners omit leading zeroes in their displayed values while retaining the
+All spinners omit leading zeroes in their displayed values while retaining the
 fixed digit slots in the number pad.
 
 ## Motion and ordering
