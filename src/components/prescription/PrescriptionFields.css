@@ -1,16 +1,8 @@
-.set-sides > fieldset,
-.set-fields-row > fieldset:not(:only-child) {
+.set-sides > fieldset {
     inline-size: 100%;
 }
 
-.set-fields-row {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-    gap: var(--nes-space-2);
-}
-
-.set-fields-row--with-load {
+.nes-field-row.set-fields-row--with-load {
     grid-template-columns: minmax(0, 1fr) 112px;
 }
 

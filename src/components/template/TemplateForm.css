@@ -1,20 +1,3 @@
-.workout-edit-dialog {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    block-size: 100%;
-    min-block-size: 128px;
-}
-
-.workout-edit-dialog > .nes-dialog-title,
-.workout-edit-details__header > .nes-dialog-title {
-    flex: none;
-    font-size: 24px;
-    line-height: 24px;
-    text-transform: none;
-    overflow-wrap: anywhere;
-}
-
 .template-form--dialog {
     gap: 4px;
 }
@@ -45,30 +28,8 @@
     margin-block-start: 2px;
 }
 
-.workout-edit-details {
-    max-block-size: var(--nes-popover-content-limit, none);
-}
-
-.workout-edit-details > :not(.workout-exercise-summary-field) {
-    flex: none;
-}
-
-.workout-edit-details__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-}
-
-.workout-edit-details__header .nes-button {
-    align-self: center;
-}
-
-.workout-edit-details > .nes-text-area {
-    min-inline-size: 0;
-}
-
-.workout-exercise-summary-field {
+.nes-editor__body > .workout-exercise-summary-field {
+    flex-shrink: 1;
     min-block-size: calc(2 * var(--nes-line-height) + 13px);
 }
 

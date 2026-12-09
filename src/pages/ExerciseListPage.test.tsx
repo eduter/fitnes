@@ -47,6 +47,10 @@ it('creates in the popover and leaves cancelled drafts out of storage', async ()
     fireEvent.animationEnd(editor);
     fireEvent.input(within(editor).getByRole('textbox', { name: 'Name' }), { target: { value: 'Cancelled exercise' } });
     fireEvent.click(within(editor).getByRole('button', { name: 'Cancel', exact: true }));
+    const discard = await screen.findByRole('dialog', { name: 'Discard unsaved exercise changes?' });
+    fireEvent.animationEnd(discard);
+    fireEvent.click(within(discard).getByRole('button', { name: 'Yes' }));
+    fireEvent.animationEnd(discard);
     fireEvent.animationEnd(editor);
     expect(await db.exercises.count()).toBe(count);
     fireEvent.click(screen.getByRole('button', { name: 'Create', exact: true }));
@@ -115,4 +119,27 @@ it('keeps the Sides window inside the scaled application surface', async () => {
         cleanup();
         surface.remove();
     }
+});
+
+it('hides repetition timing for duration-only exercises without losing its stored default', async () => {
+    await db.exercises.update('ex-plank', { timing: { prepSeconds: 7, secondsPerRep: 2.5 } });
+    render(() => (
+        <MemoryRouter root={(props) => <AppDataProvider>{props.children}</AppDataProvider>}>
+            <Route path="/" component={() => <ExerciseListPage initialExerciseId="ex-plank" />} />
+        </MemoryRouter>
+    ));
+    const editor = await screen.findByRole('dialog', { name: 'Edit exercise' });
+    fireEvent.animationEnd(editor);
+    expect(within(editor).queryByRole('button', { name: /Rep time.*Edit number/ })).toBeNull();
+    fireEvent.click(within(editor).getByRole('button', { name: 'Increase Prep (s)' }));
+    await waitFor(async () =>
+        expect((await db.exercises.get('ex-plank'))?.timing).toEqual({ prepSeconds: 8, secondsPerRep: 2.5 })
+    );
+    fireEvent.click(within(editor).getByRole('button', { name: /^Unit:/ }));
+    const units = await screen.findByRole('dialog', { name: 'Choose Unit' });
+    fireEvent.animationEnd(units);
+    fireEvent.click(within(units).getByRole('button', { name: 'Reps' }));
+    fireEvent.click(within(units).getByRole('button', { name: 'End' }));
+    fireEvent.animationEnd(units);
+    expect(within(editor).getByRole('button', { name: 'Rep time (s): 2.5. Edit number' })).toBeTruthy();
 });

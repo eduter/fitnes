@@ -24,6 +24,9 @@ Import controls from `src/components/Controls/index.ts`.
 | Component | Use | Contract |
 | --- | --- | --- |
 | PageTitle / DialogTitle / SectionHeading | Page, editor, and field-group hierarchy | Copper passive text: 32px page title, 16px uppercase dialog title, 16px sentence-case section heading with vertical space. Typography.css is the single style owner. Use semantic h1/h2/h3; item titles remain normal 16px. |
+| EditorDialog / EditorHeader | Main workout and exercise editors | Content-fitting full-width window, 32px mixed-case heading at an integer pixel-font scale, optional header actions, scrollable fields and a visible footer. Uses Popover's focus, history and modal stack. Fullscreen is for the workout Exercises list. |
+| IdentityFields | Names and descriptions | Name and Description together, in this order, with shared text controls. Creation and editing use the same fields. |
+| FieldRow | Related fields | Equal columns with an eight-pixel gap; TimingFields uses it for both exercise defaults and per-set overrides. Sparse persistence does not change the visual layout. |
 | DialogActions | Editor footer | Cancel (or No) at left, positive action at right. End alone at right for already-persisted edits. Central copy in dialogActionCopy; no per-screen synonyms. |
 | MoveButton | Reorder an item | Dedicated 16×16 shaft arrow and destination bar. Gold icon with an accessible Move … up/down verb. Disabled at list boundaries. Never reuse it for increments, pagination or navigation; those retain their existing glyphs. |
 | Button | Actions such as Edit, Delete, Duplicate, Record, End | Gold uppercase text, no chevron. `onPress` provides immediate primary press plus keyboard activation. Native disabled semantics. See the touch target rules below. |
@@ -67,8 +70,8 @@ Import controls from `src/components/Controls/index.ts`.
   right. Numeric pads have no visible header and close with End. Signed load fields include a sign key beside the digit slots; other quantities stay nonnegative. Keep accessible
   names even when decorative headers are absent.
 - Use current-state summaries and short Edit/Delete/Duplicate actions. Keep common
-  fields together in their editor. The saved-workout dialog puts More in the header
-  and the name, description, and gold exercise summary below. List each exercise
+  fields together in their editor. Workout creation and editing use the same summary dialog: name, description,
+  Auto-advance, and the gold exercise summary. Saved workouts put More in the header. List each exercise
   once in first-appearance order and count matching sets under its name. The
   dialog and summary fit their content up to the available screen height. If more
   summary rows remain, the last visible row reads `... more`. Tapping the summary opens
@@ -165,6 +168,11 @@ Choice menus and number pads keep their specialized layouts.
 Editors default to 224 logical pixels, with eight pixels of internal padding and
 clamping margins on both sides of the app surface. Framed values use whole-pixel
 vertical insets; native single-line text is lifted two pixels above browser centering.
+
+Main workout and exercise editors use EditorDialog rather than composing
+Popover, headings and footers in each screen. IdentityFields keeps their metadata
+together. Exercise timing defaults and set overrides share compact labels and rows;
+duration-only exercises hide repetition pace without clearing its stored default.
 
 Planned set editors use 240 logical pixels so target/load and prep/rep time can
 share rows. Sides stretches the existing OptionPicker frame across the form.

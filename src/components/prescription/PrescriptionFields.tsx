@@ -12,6 +12,7 @@ import {
 import type { MeasurementValue, SetPrescription } from '../../domain/prescription.ts';
 import { totalLoad } from '../../domain/session.ts';
 import { NumberField, SelectField } from '../fields.tsx';
+import { FieldRow } from '../FieldRow.tsx';
 import './PrescriptionFields.css';
 
 /** Edit target quantities; movement and load behavior belong to the exercise. */
@@ -98,7 +99,7 @@ function PrescriptionFields(props: PrescriptionFieldsProps): JSX.Element {
                     onChange={(value) => setMeasurement(value as MeasurementType)}
                 />
             </Show>
-            <div class="set-fields-row" classList={{ 'set-fields-row--with-load': hasAddedLoad() }}>
+            <FieldRow classList={{ 'set-fields-row--with-load': hasAddedLoad() }}>
                 <Show
                     when={repetitions()}
                     fallback={
@@ -140,7 +141,7 @@ function PrescriptionFields(props: PrescriptionFieldsProps): JSX.Element {
                         }}
                     />
                 </Show>
-            </div>
+            </FieldRow>
             <Show when={repetitions() && hasAddedLoad()}>
                 <output class="set-estimate" aria-live="polite">
                     <span>Est. 1RM equivalent</span>

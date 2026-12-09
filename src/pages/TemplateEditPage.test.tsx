@@ -26,6 +26,7 @@ function renderWorkout(url = '/templates/preview-strength') {
     return render(() => (
         <MemoryRouter history={history} root={(props) => <AppDataProvider>{props.children}</AppDataProvider>}>
             <Route path="/templates" component={TemplateListPage} />
+            <Route path="/templates/new" component={TemplateEditPage} />
             <Route path="/templates/:id" component={TemplateEditPage} />
         </MemoryRouter>
     ));
@@ -340,4 +341,33 @@ it('closes a nested chooser on Back, then the set dialog beneath it', async () =
     fireEvent.animationEnd(exercises);
     expect(screen.getByRole('dialog', { name: 'Edit workout' })).toBeTruthy();
     expect(await db.templates.get('preview-strength')).toEqual(before);
+});
+
+it('creates through the summary editor without persisting the composite draft early', async () => {
+    renderWorkout('/templates/new');
+    const count = await db.templates.count();
+    const editor = await screen.findByRole('dialog', { name: 'Create workout' });
+    fireEvent.animationEnd(editor);
+    expect(within(editor).queryByRole('button', { name: 'Details' })).toBeNull();
+    fireEvent.input(within(editor).getByRole('textbox', { name: 'Name' }), { target: { value: 'New routine' } });
+    fireEvent.input(within(editor).getByRole('textbox', { name: 'Description' }), { target: { value: 'My notes' } });
+    const exercises = await openExercises(editor);
+    fireEvent.click(within(exercises).getByRole('button', { name: 'Add', exact: true }));
+    const add = await screen.findByRole('dialog', { name: 'Add set' });
+    fireEvent.animationEnd(add);
+    fireEvent.click(within(add).getByRole('button', { name: 'Add', exact: true }));
+    fireEvent.animationEnd(add);
+    fireEvent.click(within(exercises).getByRole('button', { name: 'End' }));
+    fireEvent.animationEnd(exercises);
+    expect(within(editor).getByRole('button', { name: 'Edit exercises' }).textContent).toContain('1x');
+    expect(await db.templates.count()).toBe(count);
+    fireEvent.click(within(editor).getByRole('button', { name: 'Create', exact: true }));
+    await waitFor(async () => {
+        const saved = (await db.templates.toArray()).find((value) => value.name === 'New routine');
+        expect(saved?.description).toBe('My notes');
+        expect(saved?.sets).toHaveLength(1);
+    });
+    const savedEditor = await screen.findByRole('dialog', { name: 'Edit workout' });
+    fireEvent.animationEnd(savedEditor);
+    expect(within(savedEditor).getByRole('button', { name: 'End' })).toBeTruthy();
 });
