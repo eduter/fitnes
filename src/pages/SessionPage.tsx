@@ -65,6 +65,7 @@ function SessionPage(): JSX.Element {
         )
     );
     let trigger: HTMLElement | undefined;
+    let advancingFrom: SequenceEntryId | undefined;
     const loggedCount = createMemo(() => (session()?.results.length ?? 0) + (session()?.completedRestIds?.length ?? 0));
     const plannedCount = createMemo(() => session()?.snapshot.sequence.length ?? 0);
     const effectiveDrafts = createMemo<Record<string, ActualResult>>(() => {
@@ -119,6 +120,34 @@ function SessionPage(): JSX.Element {
         return change((current) => recordResult(current, { ...draft, completedAt: Date.now() }));
     }
 
+    async function logGuided(entryId: SequenceEntryId, draft: ActualResult | undefined): Promise<boolean> {
+        const entry = activeEntry();
+        if (entry?.id !== entryId) {
+            return false;
+        }
+        const rest = entry.restSeconds !== undefined;
+        if (!rest && !draft) {
+            return false;
+        }
+
+        // A successful save mounts the next step before the save promise resolves
+        advancingFrom = entryId;
+        try {
+            await change((current) =>
+                draft && !rest
+                    ? recordResult(current, { ...draft, completedAt: Math.max(Date.now(), current.startedAt) })
+                    : recordRest(current, entryId)
+            );
+        } finally {
+            advancingFrom = undefined;
+        }
+
+        const saved = session();
+        return rest
+            ? (saved?.completedRestIds?.includes(entryId) ?? false)
+            : (saved?.results.some((result) => result.sequenceEntryId === entryId) ?? false);
+    }
+
     function edit(draft: ActualResult): Promise<void> {
         return change((current) => recordResult(current, { ...draft, completedAt: Date.now() }));
     }
@@ -166,8 +195,9 @@ function SessionPage(): JSX.Element {
         if (!current || current.completedAt !== undefined) {
             return;
         }
-        const index = activeEntry()
-            ? current.snapshot.sequence.findIndex((entry) => entry.id === activeEntry()?.id)
+        const active = activeEntry();
+        const index = active
+            ? current.snapshot.sequence.findIndex((entry) => entry.id === active.id)
             : current.snapshot.sequence.length;
         const previous = current.snapshot.sequence[index - 1];
         if (!previous) {
@@ -175,6 +205,14 @@ function SessionPage(): JSX.Element {
         }
         setBusy(true);
         await clear(previous.id);
+        if (current.snapshot.autoAdvance && active && activeEntry()?.id === previous.id) {
+            // Returning to this step through auto-advance should start a fresh timer
+            try {
+                localStorage.removeItem(`fitnes-guided:${current.id}:${active.id}`);
+            } catch {
+                /* The live timer can continue without local storage */
+            }
+        }
         setBusy(false);
     }
 
@@ -432,6 +470,8 @@ function SessionPage(): JSX.Element {
                                         previous={previous()[id]}
                                         index={current().snapshot.sequence.findIndex((entry) => entry.id === id)}
                                         count={plannedCount()}
+                                        autoAdvance={current().snapshot.autoAdvance}
+                                        startOnEntry={advancingFrom !== undefined && advancingFrom !== id}
                                         unit={app.massUnit()}
                                         nextName={(() => {
                                             const index = current().snapshot.sequence.findIndex(
@@ -444,26 +484,7 @@ function SessionPage(): JSX.Element {
                                                   ? findOccurrence(current().snapshot, next.id)?.exercise.name
                                                   : undefined;
                                         })()}
-                                        onLog={async (draft) => {
-                                            const entry = current().snapshot.sequence.find((entry) => entry.id === id);
-                                            if (entry?.restSeconds !== undefined) {
-                                                await change((value) => recordRest(value, id));
-                                                return session()?.completedRestIds?.includes(id) ?? false;
-                                            }
-                                            if (!draft) {
-                                                return false;
-                                            }
-                                            await change((value) =>
-                                                recordResult(value, {
-                                                    ...draft,
-                                                    completedAt: Math.max(Date.now(), value.startedAt),
-                                                })
-                                            );
-                                            return (
-                                                session()?.results.some((result) => result.sequenceEntryId === id) ??
-                                                false
-                                            );
-                                        }}
+                                        onLog={(draft) => logGuided(id, draft)}
                                         onPrevious={
                                             current().snapshot.sequence[0]?.id !== id ? previousStep : undefined
                                         }

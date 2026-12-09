@@ -13,7 +13,7 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-function setup(perSide = false, saves = true, reps = 8, unilateral = false, timed = false) {
+function setup(perSide = false, saves = true, reps = 8, unilateral = false, timed = false, autoAdvance = false) {
     const plan = rowTemplate();
     if (perSide) {
         plan.sets[0].prescription.measurement = { measurement: 'repetitions', countBasis: 'perSide', reps: 8 };
@@ -44,6 +44,7 @@ function setup(perSide = false, saves = true, reps = 8, unilateral = false, time
             draft={draft}
             index={0}
             count={2}
+            autoAdvance={autoAdvance}
             unit="kg"
             onLog={onLog}
             onReview={() => {}}
@@ -347,6 +348,23 @@ it.each([false, true])(
         );
     }
 );
+
+it.each([false, true])('keeps the result spinner hidden while auto-advance saves (timed: %s)', (timed) => {
+    vi.useFakeTimers();
+    try {
+        const { onLog } = setup(false, true, 2, false, timed, true);
+        onLog.mockReturnValueOnce(new Promise<boolean>(() => {}));
+        fireEvent.click(screen.getByRole('button', { name: 'Start', exact: true }));
+        vi.advanceTimersByTime(11000);
+
+        expect(onLog).toHaveBeenCalledOnce();
+        expect(screen.getByRole('button', { name: 'Saving', exact: true })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: /Increase Actual/ })).toBeNull();
+    } finally {
+        cleanup();
+        vi.useRealTimers();
+    }
+});
 
 it.each([false, true])('plays workout cues once without pause/resume replay (timed: %s)', (timed) => {
     vi.useFakeTimers();

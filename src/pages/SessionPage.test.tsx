@@ -6,6 +6,7 @@ import { AppDataProvider } from '../app/AppData.tsx';
 import { db } from '../db/database.ts';
 import { importDatabase } from '../db/repository.ts';
 import { wristCurl } from '../domain/examples.ts';
+import { generateSequenceEntryId } from '../domain/generateIds.ts';
 import { workoutSessionId } from '../domain/ids.ts';
 import { draftResultFromPrescription } from '../domain/recordSession.ts';
 import { createSessionFromTemplate } from '../domain/session.ts';
@@ -59,6 +60,55 @@ it('shows only the current set and advances after a real result is persisted', a
     expect(saved?.results[0].sequenceEntryId).toBe(saved?.snapshot.sequence[0].id);
 });
 
+it('runs both sides, a planned rest and the next hold after one Start', async () => {
+    const session = await db.sessions.get(sessionId);
+    if (!session) {
+        throw new Error('missing test session');
+    }
+    const rest = { id: generateSequenceEntryId(), restSeconds: 2 };
+    session.snapshot.autoAdvance = true;
+    session.snapshot.sequence = [session.snapshot.sequence[0], rest, session.snapshot.sequence[1]];
+    session.snapshot.sets = session.snapshot.sets.slice(0, 2);
+    const [first, second] = session.snapshot.sets;
+    for (const exercise of session.snapshot.exercises) {
+        exercise.measurements = ['duration'];
+    }
+    first.prescription.executionMode = 'unilateral';
+    first.prescription.measurement = { measurement: 'duration', countBasis: 'perSide', seconds: 2 };
+    second.prescription.measurement = { measurement: 'duration', countBasis: 'total', seconds: 2 };
+    for (const set of session.snapshot.sets) {
+        set.timing = { prepSeconds: 0 };
+    }
+    await db.sessions.put(session);
+
+    let now = Date.now();
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    renderSession();
+    fireEvent.click(await screen.findByRole('button', { name: 'Start', exact: true }));
+    now += 2000;
+    await screen.findByText('Time remaining · Right');
+    expect((await db.sessions.get(sessionId))?.results).toHaveLength(0);
+    now += 2000;
+    await screen.findByRole('heading', { name: 'Rest' });
+    expect(screen.getByRole('button', { name: 'Pause', exact: true })).toBeTruthy();
+    now += 2000;
+    await screen.findByText('Step 3 of 3');
+    expect(screen.getByRole('button', { name: 'Pause', exact: true })).toBeTruthy();
+    now += 2000;
+    await screen.findByText('3/3 steps logged');
+
+    const saved = await db.sessions.get(sessionId);
+    expect(saved?.completedRestIds).toEqual([rest.id]);
+    expect(saved?.results.map((result) => result.measurement)).toEqual([
+        { measurement: 'duration', countBasis: 'perSide', sides: { left: 2, right: 2 } },
+        second.prescription.measurement,
+    ]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Previous', exact: true }));
+    await screen.findByText('Step 3 of 3');
+    expect(screen.getByRole('button', { name: 'Start', exact: true })).toBeTruthy();
+});
+
 it('serializes rapid set logs and preserves both results', async () => {
     await reviewSession();
     const first = await screen.findByRole('button', { name: 'Log Bent-over row set 1' });
@@ -66,6 +116,55 @@ it('serializes rapid set logs and preserves both results', async () => {
     fireEvent.click(first);
     fireEvent.click(second);
     await waitFor(async () => expect((await db.sessions.get(sessionId))?.results).toHaveLength(2));
+});
+
+it('auto-advances into a future set edited in Review', async () => {
+    const session = await db.sessions.get(sessionId);
+    if (!session) {
+        throw new Error('missing test session');
+    }
+    session.snapshot.autoAdvance = true;
+    await db.sessions.put(session);
+
+    await reviewSession();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Bent-over row set 2' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Bent-over row set 2' });
+    fireEvent.animationEnd(dialog);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Increase reps' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'End', exact: true }));
+    fireEvent.animationEnd(dialog);
+    fireEvent.click(screen.getByRole('button', { name: 'Track', exact: true }));
+
+    let now = Date.now();
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    fireEvent.click(screen.getByRole('button', { name: 'Start', exact: true }));
+    now += 60_000;
+    await screen.findByText(/^Step 2 of /);
+    expect(screen.getByRole('button', { name: 'Pause', exact: true })).toBeTruthy();
+    now += 60_000;
+    await screen.findByText(/^Step 3 of /);
+    const saved = await db.sessions.get(sessionId);
+    const second = session.snapshot.sets[1].prescription.measurement;
+    expect(second.measurement).toBe('repetitions');
+    if (second.measurement === 'repetitions') {
+        expect(saved?.results[1].measurement).toMatchObject({ reps: second.reps + 1 });
+    }
+});
+
+it('waits for Start after a result is entered in Review', async () => {
+    const session = await db.sessions.get(sessionId);
+    if (!session) {
+        throw new Error('missing test session');
+    }
+    session.snapshot.autoAdvance = true;
+    await db.sessions.put(session);
+
+    await reviewSession();
+    fireEvent.click(await screen.findByRole('button', { name: 'Log Bent-over row set 1' }));
+    await screen.findByRole('button', { name: 'Clear Bent-over row set 1' });
+    fireEvent.click(screen.getByRole('button', { name: 'Track', exact: true }));
+    await screen.findByText(/^Step 2 of /);
+    expect(screen.getByRole('button', { name: 'Start', exact: true })).toBeTruthy();
 });
 
 it('keeps guided edits in Review and uses newer Review edits when returning to Track', async () => {

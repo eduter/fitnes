@@ -58,6 +58,7 @@ function GuidedSession(props: GuidedSessionProps): JSX.Element {
     let lastSoundUpdate = Date.now();
     createEffect(() => {
         const current: WorkoutSoundState = {
+            rest: rest(),
             started: started(),
             running: running(),
             phase: position().phase,
@@ -189,8 +190,13 @@ function GuidedSession(props: GuidedSessionProps): JSX.Element {
             setDraft(perSide() ? withSideCount(withSideCount(value, 'left', 0), 'right', 0) : withTotalCount(value, 0));
         }
         if (!skipped && separateSides() && side() === 'left') {
-            setSide('right');
-            reset();
+            batch(() => {
+                setSide('right');
+                reset();
+            });
+            if (props.autoAdvance) {
+                start();
+            }
             return;
         }
         setBusy(true);
@@ -232,6 +238,9 @@ function GuidedSession(props: GuidedSessionProps): JSX.Element {
             setNow(Date.now());
             if (done()) {
                 pause();
+                if (props.autoAdvance) {
+                    void log();
+                }
             }
         }, 50);
         function visible(): void {
@@ -240,8 +249,9 @@ function GuidedSession(props: GuidedSessionProps): JSX.Element {
             }
         }
         document.addEventListener('visibilitychange', visible);
-        // Rest starts at the transition immediately following the previous persisted step.
-        if (rest() && !started()) {
+        // A draft from Review can exist before its timer has ever started
+        const startOnEntry = props.autoAdvance ? props.startOnEntry && !started() && !running() : rest() && !started();
+        if (startOnEntry) {
             start();
         }
         onCleanup(() => {
@@ -368,7 +378,7 @@ function GuidedSession(props: GuidedSessionProps): JSX.Element {
                 </div>
                 <div class="live-guided__log">
                     <div class="live-guided__result">
-                        <Show when={done() && !rest()}>
+                        <Show when={!props.autoAdvance && done() && !rest()}>
                             <ResultNumberField
                                 label={perSide() ? `Actual ${side()}` : timed() ? 'Actual seconds' : 'Actual reps'}
                                 value={resultValue()}
@@ -560,6 +570,8 @@ interface GuidedSessionProps {
     index: number;
     count: number;
     nextName?: string;
+    autoAdvance?: boolean;
+    startOnEntry?: boolean;
     unit: WeightUnit;
     onLog: (draft: ActualResult | undefined) => Promise<boolean>;
     onPrevious?: () => Promise<void>;

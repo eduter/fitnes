@@ -178,7 +178,10 @@ function TemplateEditPage(): JSX.Element {
                     !discarded() &&
                     (created()
                         ? errors().length > 0
-                        : draft().name !== '' || draft().sequence.length > 0 || !!draft().description)
+                        : draft().name !== '' ||
+                          draft().sequence.length > 0 ||
+                          !!draft().description ||
+                          !!draft().autoAdvance)
                 }
             />
             <ConfirmDialog

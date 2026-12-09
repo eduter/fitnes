@@ -9,6 +9,7 @@ interface CreateWorkoutTemplateInput {
     id: WorkoutTemplateId;
     name: string;
     description?: string;
+    autoAdvance?: boolean;
     catalog: readonly ExerciseDefinition[];
     sets: PlannedSet[];
     sequence: SequenceEntry[];
@@ -22,7 +23,7 @@ interface CreateWorkoutTemplateInput {
  * a saved plan unless {@link refreshTemplateExercises} is called.
  */
 function createWorkoutTemplate(input: CreateWorkoutTemplateInput): ValidationResult<WorkoutTemplate> {
-    const { id, name, description, catalog, sets, sequence, existingSnapshots = [] } = input;
+    const { id, name, description, autoAdvance, catalog, sets, sequence, existingSnapshots = [] } = input;
 
     const template: WorkoutTemplate = {
         id,
@@ -35,6 +36,10 @@ function createWorkoutTemplate(input: CreateWorkoutTemplateInput): ValidationRes
 
     if (description !== undefined && description !== '') {
         template.description = description;
+    }
+
+    if (autoAdvance) {
+        template.autoAdvance = true;
     }
 
     return validateWorkoutTemplate(template);
@@ -52,6 +57,7 @@ function refreshTemplateExercises(
         id: template.id,
         name: template.name,
         description: template.description,
+        autoAdvance: template.autoAdvance,
         catalog,
         sets: template.sets,
         sequence: template.sequence,

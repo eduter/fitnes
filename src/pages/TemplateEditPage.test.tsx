@@ -70,6 +70,25 @@ it('edits metadata inline and returns from the exercise dialog to the updated su
     });
 });
 
+it('defaults to manual advancement and persists the workout choice', async () => {
+    renderWorkout(`/templates/${workoutEditorPreviewId}`);
+    const parent = await openWorkoutEditor();
+    fireEvent.click(within(parent).getByRole('button', { name: 'Auto-advance: Off' }));
+    const choices = await screen.findByRole('dialog', { name: 'Choose Auto-advance' });
+    fireEvent.animationEnd(choices);
+    fireEvent.click(within(choices).getByRole('button', { name: 'On', exact: true }));
+    fireEvent.animationEnd(choices);
+    expect(within(parent).getByRole('button', { name: 'Auto-advance: On' })).toBeTruthy();
+
+    fireEvent.input(within(parent).getByRole('textbox', { name: 'Description' }), { target: { value: 'Timed holds' } });
+    await waitFor(async () => {
+        expect(await db.templates.get(workoutEditorPreviewId)).toMatchObject({
+            autoAdvance: true,
+            description: 'Timed holds',
+        });
+    });
+});
+
 it('summarizes interleaved sets by first exercise appearance and omits rests', async () => {
     const plan = await db.templates.get(workoutEditorPreviewId);
     if (!plan) {

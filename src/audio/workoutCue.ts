@@ -6,7 +6,7 @@ function workoutCue(previous: WorkoutSoundState | undefined, current: WorkoutSou
     if (current.phase === 'done') {
         return previous.started && previous.phase !== 'done' ? 'complete' : undefined;
     }
-    if (!current.running) {
+    if (!current.running || current.rest) {
         return undefined;
     }
     if (current.phase === 'active' && (!previous.started || previous.phase === 'prep')) {
@@ -20,6 +20,7 @@ function workoutCue(previous: WorkoutSoundState | undefined, current: WorkoutSou
 
 /** Counter snapshot shared by timed and repetition-based guidance. */
 interface WorkoutSoundState {
+    rest?: boolean;
     started: boolean;
     running: boolean;
     phase: 'prep' | 'active' | 'done';
