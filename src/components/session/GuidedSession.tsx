@@ -249,10 +249,8 @@ function GuidedSession(props: GuidedSessionProps): JSX.Element {
             }
         }
         document.addEventListener('visibilitychange', visible);
-        // An automatic workout needs an initial Start and waits again after Previous.
-        const startOnEntry = props.autoAdvance
-            ? props.index > 0 && !props.waitForStart && !restored
-            : rest() && !started();
+        // A draft from Review can exist before its timer has ever started
+        const startOnEntry = props.autoAdvance ? props.startOnEntry && !started() && !running() : rest() && !started();
         if (startOnEntry) {
             start();
         }
@@ -573,7 +571,7 @@ interface GuidedSessionProps {
     count: number;
     nextName?: string;
     autoAdvance?: boolean;
-    waitForStart?: boolean;
+    startOnEntry?: boolean;
     unit: WeightUnit;
     onLog: (draft: ActualResult | undefined) => Promise<boolean>;
     onPrevious?: () => Promise<void>;

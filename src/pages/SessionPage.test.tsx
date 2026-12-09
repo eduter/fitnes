@@ -118,6 +118,55 @@ it('serializes rapid set logs and preserves both results', async () => {
     await waitFor(async () => expect((await db.sessions.get(sessionId))?.results).toHaveLength(2));
 });
 
+it('auto-advances into a future set edited in Review', async () => {
+    const session = await db.sessions.get(sessionId);
+    if (!session) {
+        throw new Error('missing test session');
+    }
+    session.snapshot.autoAdvance = true;
+    await db.sessions.put(session);
+
+    await reviewSession();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Bent-over row set 2' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Bent-over row set 2' });
+    fireEvent.animationEnd(dialog);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Increase reps' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'End', exact: true }));
+    fireEvent.animationEnd(dialog);
+    fireEvent.click(screen.getByRole('button', { name: 'Track', exact: true }));
+
+    let now = Date.now();
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    fireEvent.click(screen.getByRole('button', { name: 'Start', exact: true }));
+    now += 60_000;
+    await screen.findByText(/^Step 2 of /);
+    expect(screen.getByRole('button', { name: 'Pause', exact: true })).toBeTruthy();
+    now += 60_000;
+    await screen.findByText(/^Step 3 of /);
+    const saved = await db.sessions.get(sessionId);
+    const second = session.snapshot.sets[1].prescription.measurement;
+    expect(second.measurement).toBe('repetitions');
+    if (second.measurement === 'repetitions') {
+        expect(saved?.results[1].measurement).toMatchObject({ reps: second.reps + 1 });
+    }
+});
+
+it('waits for Start after a result is entered in Review', async () => {
+    const session = await db.sessions.get(sessionId);
+    if (!session) {
+        throw new Error('missing test session');
+    }
+    session.snapshot.autoAdvance = true;
+    await db.sessions.put(session);
+
+    await reviewSession();
+    fireEvent.click(await screen.findByRole('button', { name: 'Log Bent-over row set 1' }));
+    await screen.findByRole('button', { name: 'Clear Bent-over row set 1' });
+    fireEvent.click(screen.getByRole('button', { name: 'Track', exact: true }));
+    await screen.findByText(/^Step 2 of /);
+    expect(screen.getByRole('button', { name: 'Start', exact: true })).toBeTruthy();
+});
+
 it('keeps guided edits in Review and uses newer Review edits when returning to Track', async () => {
     const session = await db.sessions.get(sessionId);
     if (!session) {
