@@ -371,3 +371,21 @@ it('creates through the summary editor without persisting the composite draft ea
     fireEvent.animationEnd(savedEditor);
     expect(within(savedEditor).getByRole('button', { name: 'End' })).toBeTruthy();
 });
+
+it('retains exercise snapshots while an unnamed workout draft is invalid', async () => {
+    renderWorkout('/templates/new');
+    const editor = await screen.findByRole('dialog', { name: 'Create workout' });
+    fireEvent.animationEnd(editor);
+    const exercises = await openExercises(editor);
+    fireEvent.click(within(exercises).getByRole('button', { name: 'Add', exact: true }));
+    const add = await screen.findByRole('dialog', { name: 'Add set' });
+    fireEvent.animationEnd(add);
+    fireEvent.click(within(add).getByRole('button', { name: 'Add', exact: true }));
+    fireEvent.animationEnd(add);
+    const first = within(exercises).getByRole('article', { name: 'Set 1', exact: true });
+    expect(first.textContent).not.toContain('Unknown exercise');
+    fireEvent.click(within(first).getByRole('button', { name: 'Edit', exact: true }));
+    const setEditor = await screen.findByRole('dialog', { name: 'Edit planned set' });
+    fireEvent.animationEnd(setEditor);
+    expect(within(setEditor).getByRole('button', { name: /Increase Prep/ })).toBeTruthy();
+});

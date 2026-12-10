@@ -1,6 +1,10 @@
 import { createSignal, type JSX, Show } from 'solid-js';
 import { useAppData } from '../../app/AppData.tsx';
-import { createWorkoutTemplate, refreshTemplateExercises } from '../../domain/createWorkoutTemplate.ts';
+import {
+    createWorkoutTemplate,
+    refreshTemplateExercises,
+    snapshotReferencedExercises,
+} from '../../domain/createWorkoutTemplate.ts';
 import { defaultPrescription } from '../../domain/defaultPrescription.ts';
 import type { ExerciseDefinition } from '../../domain/exercise.ts';
 import { generatePlannedSetId, generateSequenceEntryId } from '../../domain/generateIds.ts';
@@ -89,6 +93,11 @@ function TemplateForm(props: TemplateFormProps): JSX.Element {
             {
                 ...props.value,
                 ...overrides,
+                exercises: snapshotReferencedExercises(
+                    overrides.sets ?? props.value.sets,
+                    props.catalog,
+                    existingSnapshots
+                ),
                 description: overrides.description ?? props.value.description,
             },
             result.errors

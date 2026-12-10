@@ -64,6 +64,7 @@ function refreshTemplateExercises(
     });
 }
 
+/** Copy the referenced definitions into a draft, retaining its existing snapshots. */
 function snapshotReferencedExercises(
     sets: PlannedSet[],
     catalog: readonly ExerciseDefinition[],
@@ -101,4 +102,4 @@ function snapshotReferencedExercises(
 }
 
 export type { CreateWorkoutTemplateInput };
-export { createWorkoutTemplate, refreshTemplateExercises };
+export { createWorkoutTemplate, refreshTemplateExercises, snapshotReferencedExercises };
