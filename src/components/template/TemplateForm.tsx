@@ -324,6 +324,7 @@ function TemplateForm(props: TemplateFormProps): JSX.Element {
         <>
             <EditorDialog
                 open={props.open}
+                busy={props.busy}
                 title={props.creating ? 'Create workout' : 'Edit workout'}
                 onOpenChange={(open) => {
                     if (!open) {

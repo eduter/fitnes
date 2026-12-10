@@ -60,6 +60,9 @@ function ExerciseEditor(props: ExerciseEditorProps): JSX.Element {
     }
 
     async function close(): Promise<void> {
+        if (busy()) {
+            return;
+        }
         await pending;
         if (unsaved()) {
             setDiscarding(true);
@@ -86,9 +89,10 @@ function ExerciseEditor(props: ExerciseEditorProps): JSX.Element {
 
     return (
         <>
-            <DraftGuard dirty={props.open && unsaved()} />
+            <DraftGuard dirty={props.open && unsaved()} pending={busy()} />
             <EditorDialog
                 open={props.open}
+                busy={busy()}
                 onOpenChange={(open) => {
                     if (!open) {
                         void close();

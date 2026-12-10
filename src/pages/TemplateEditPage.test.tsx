@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@solidjs/te
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AppDataProvider } from '../app/AppData.tsx';
 import { db } from '../db/database.ts';
+import * as repository from '../db/repository.ts';
 import { importDatabase } from '../db/repository.ts';
 import { generatePlannedSetId, generateSequenceEntryId } from '../domain/generateIds.ts';
 import { previewData } from '../preview/seedPreview.ts';
@@ -16,6 +17,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
     cleanup();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     await waitFor(() => expect(window.history.state?.fitnesDialog).toBeUndefined());
 });
@@ -388,4 +390,32 @@ it('retains exercise snapshots while an unnamed workout draft is invalid', async
     const setEditor = await screen.findByRole('dialog', { name: 'Edit planned set' });
     fireEvent.animationEnd(setEditor);
     expect(within(setEditor).getByRole('button', { name: /Increase Prep/ })).toBeTruthy();
+});
+
+it('keeps the workout open during creation when Escape or outside dismissal is attempted', async () => {
+    renderWorkout('/templates/new');
+    const editor = await screen.findByRole('dialog', { name: 'Create workout' });
+    fireEvent.animationEnd(editor);
+    fireEvent.input(within(editor).getByRole('textbox', { name: 'Name' }), { target: { value: 'Slow workout' } });
+    const original = repository.putTemplate;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    const write = vi.spyOn(repository, 'putTemplate').mockImplementation(async (...args) => {
+        await held;
+        return original(...args);
+    });
+    fireEvent.click(within(editor).getByRole('button', { name: 'Create', exact: true }));
+    await waitFor(() => expect(write).toHaveBeenCalledOnce());
+    fireEvent.keyDown(editor, { key: 'Escape' });
+    const outside = new MouseEvent('pointerdown', { bubbles: true, button: 0 });
+    Object.defineProperty(outside, 'isPrimary', { value: true });
+    fireEvent(document.body, outside);
+    expect(screen.queryByRole('dialog', { name: 'Discard unsaved changes?' })).toBeNull();
+    expect(within(editor).getByRole('button', { name: 'Create', exact: true }).hasAttribute('disabled')).toBe(true);
+    release();
+    const saved = await screen.findByRole('dialog', { name: 'Edit workout' });
+    fireEvent.animationEnd(saved);
+    expect(within(saved).getByRole('textbox', { name: 'Name' })).toHaveProperty('value', 'Slow workout');
 });

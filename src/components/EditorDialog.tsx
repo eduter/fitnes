@@ -5,7 +5,7 @@ import './EditorDialog.css';
 
 /** A content-fitting editor with a shared heading and footer outside the scrolling fields. */
 function EditorDialog(props: EditorDialogProps): JSX.Element {
-    const [local, popover] = splitProps(props, ['title', 'headerActions', 'footer', 'children', 'fullscreen']);
+    const [local, popover] = splitProps(props, ['title', 'headerActions', 'footer', 'children', 'fullscreen', 'busy']);
     return (
         <Popover
             {...popover}
@@ -18,7 +18,9 @@ function EditorDialog(props: EditorDialogProps): JSX.Element {
         >
             <div class="nes-editor" classList={{ 'nes-editor--fullscreen': local.fullscreen }}>
                 <EditorHeader title={local.title} actions={local.headerActions} />
-                <div class="nes-editor__body editor-fields">{local.children}</div>
+                <div class="nes-editor__body editor-fields" inert={local.busy}>
+                    {local.children}
+                </div>
                 <Show when={local.footer}>
                     <div class="nes-editor__footer">{local.footer}</div>
                 </Show>
@@ -33,6 +35,8 @@ interface EditorDialogProps extends Pick<PopoverProps, 'open' | 'onOpenChange' |
     headerActions?: JSX.Element;
     footer?: JSX.Element;
     fullscreen?: boolean;
+    /** Freeze fields while their composite is being committed. */
+    busy?: boolean;
     children: JSX.Element;
 }
 

@@ -39,3 +39,28 @@ it('keeps a draft on No and navigates only after explicit discard', async () => 
     fireEvent.click(screen.getByRole('button', { name: 'Yes', exact: true }));
     expect(await screen.findByRole('heading', { name: 'Other' })).toBeTruthy();
 });
+
+it('blocks route changes while a write is pending without offering discard', async () => {
+    render(() => (
+        <MemoryRouter>
+            <Route
+                path="/"
+                component={() => {
+                    const navigate = useNavigate();
+                    return (
+                        <>
+                            <DraftGuard dirty pending />
+                            <h1>Draft</h1>
+                            <Button onPress={() => navigate('/other')}>Go</Button>
+                        </>
+                    );
+                }}
+            />
+            <Route path="/other" component={() => <h1>Other</h1>} />
+        </MemoryRouter>
+    ));
+    fireEvent.click(screen.getByRole('button', { name: 'Go', exact: true }));
+    await Promise.resolve();
+    expect(screen.getByRole('heading', { name: 'Draft' })).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+});

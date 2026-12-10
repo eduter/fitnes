@@ -126,11 +126,17 @@ function TemplateEditPage(): JSX.Element {
 
     const missing = () =>
         hydratedFor() !== undefined && !isNew() && !app.templates().some((template) => template.id === params.id);
-    const end = () => afterDialogHistorySettles(nav.toWorkoutsList);
+    function end(): void {
+        if (creating()) {
+            return;
+        }
+        afterDialogHistorySettles(nav.toWorkoutsList);
+    }
 
     return (
         <>
             <DraftGuard
+                pending={creating()}
                 dirty={
                     !discarded() &&
                     (created()

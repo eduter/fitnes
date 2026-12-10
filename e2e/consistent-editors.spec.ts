@@ -87,3 +87,54 @@ for (const size of [{ width: 256, height: 640 }, { width: 390, height: 480 }]) {
         await expect(page.getByRole('heading', { name: 'Discard this exercise' })).toHaveCount(0);
     });
 }
+
+for (const kind of ['workout', 'exercise'] as const) {
+    test(`keeps ${kind} creation open until its pending write completes`, async ({ page }) => {
+        await importWorkouts(page);
+        const route = kind === 'workout' ? '/templates' : '/exercises';
+        await page.goto(route);
+        await page.getByRole('button', { name: 'Create', exact: true }).locator('.nes-button__label').tap();
+        const editor = openDialog(page, `Create ${kind}`);
+        await editor.getByRole('textbox', { name: 'Name' }).fill(`Slow ${kind}`);
+        const release = await page.evaluateHandle(async (table) => {
+            const database = await new Promise<IDBDatabase>((resolve, reject) => {
+                const request = indexedDB.open('fitnes');
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            });
+            const transaction = database.transaction(table, 'readwrite');
+            const store = transaction.objectStore(table);
+            let released = false;
+            transaction.oncomplete = () => database.close();
+            function hold(): void {
+                if (!released) {
+                    store.get('hold-review-write').onsuccess = hold;
+                }
+            }
+            await new Promise<void>((resolve) => {
+                store.get('hold-review-write').onsuccess = () => { hold(); resolve(); };
+            });
+            return () => { released = true; };
+        }, kind === 'workout' ? 'templates' : 'exercises');
+        try {
+            await tapCorner(page, editor.getByRole('button', { name: 'Create', exact: true }));
+            await expect(editor.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
+            await editor.press('Escape');
+            await page.evaluate(() => new Promise<void>((resolve) => {
+                window.addEventListener('popstate', () => resolve(), { once: true });
+                history.back();
+            }));
+            await expect(editor).toBeVisible();
+            await expect(page.getByRole('dialog')).toHaveCount(1);
+        } finally {
+            await release.evaluate((finish) => finish());
+            await release.dispose();
+        }
+        if (kind === 'workout') {
+            await expect(openDialog(page, 'Edit workout').getByRole('textbox', { name: 'Name' })).toHaveValue('Slow workout');
+        } else {
+            await expect(page.getByRole('dialog')).toHaveCount(0);
+            await expect(page.getByRole('heading', { name: 'Slow exercise' })).toBeVisible();
+        }
+    });
+}
