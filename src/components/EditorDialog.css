@@ -25,6 +25,9 @@
     align-self: center;
 }
 .nes-editor__body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
     min-block-size: 0;
     overflow-y: auto;
 }

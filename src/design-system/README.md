@@ -121,8 +121,8 @@ ad hoc to UI tokens. Future artwork changes still require owner approval and exa
 ## Source and integration scope
 
 `PageExamples.tsx` uses temporary in-memory samples. Workout adapts its row
-count to height, shows all common edit fields in one form and puts Notes directly
-there. Weight demonstrates date/number entry. Multiple demonstrates summaries
+count to height and uses EditorDialog, IdentityFields and FieldRow for its editor.
+The shared editor owns its scrolling body layout without application styles. Weight demonstrates date/number entry. Multiple demonstrates summaries
 and membership toggling. Review is a framed navigation field. These examples
 do not implement full home/session persistence.
 

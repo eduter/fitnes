@@ -19,13 +19,13 @@ import {
     ConfirmDialog,
     DialogActions,
     DialogTitle,
+    EditorDialog,
+    IdentityFields,
     MoveButton,
     OptionPicker,
     Popover,
     Spinner,
 } from '../Controls/index.ts';
-import { EditorDialog } from '../EditorDialog.tsx';
-import { IdentityFields } from '../IdentityFields.tsx';
 import { PagedList } from '../PagedList.tsx';
 import { PrescriptionFields } from '../prescription/PrescriptionFields.tsx';
 import { TimingFields } from '../session/TimingFields.tsx';

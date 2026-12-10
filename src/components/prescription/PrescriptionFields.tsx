@@ -1,4 +1,4 @@
-import { Show, type JSX } from 'solid-js';
+import { type JSX, Show } from 'solid-js';
 import { useAppData } from '../../app/AppData.tsx';
 import { exerciseCopy, setSidesCopy } from '../../copy/exercise.ts';
 import { latestBodyweightAtOrBefore } from '../../domain/bodyweight.ts';
@@ -11,8 +11,8 @@ import {
 } from '../../domain/exercise.ts';
 import type { MeasurementValue, SetPrescription } from '../../domain/prescription.ts';
 import { totalLoad } from '../../domain/session.ts';
+import { FieldRow } from '../Controls/index.ts';
 import { NumberField, SelectField } from '../fields.tsx';
-import { FieldRow } from '../FieldRow.tsx';
 import './PrescriptionFields.css';
 
 /** Edit target quantities; movement and load behavior belong to the exercise. */

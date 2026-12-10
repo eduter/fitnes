@@ -5,7 +5,15 @@ import './EditorDialog.css';
 
 /** A content-fitting editor with a shared heading and footer outside the scrolling fields. */
 function EditorDialog(props: EditorDialogProps): JSX.Element {
-    const [local, popover] = splitProps(props, ['title', 'headerActions', 'footer', 'children', 'fullscreen', 'busy']);
+    const [local, popover] = splitProps(props, [
+        'title',
+        'headerActions',
+        'footer',
+        'children',
+        'fullscreen',
+        'busy',
+        'mount',
+    ]);
     return (
         <Popover
             {...popover}
@@ -14,11 +22,11 @@ function EditorDialog(props: EditorDialogProps): JSX.Element {
             fitContent={!local.fullscreen}
             height={local.fullscreen ? 128 : undefined}
             framesPerStep={1}
-            mount={document.getElementById('root') ?? undefined}
+            mount={local.mount ?? document.getElementById('root') ?? undefined}
         >
             <div class="nes-editor" classList={{ 'nes-editor--fullscreen': local.fullscreen }}>
                 <EditorHeader title={local.title} actions={local.headerActions} />
-                <div class="nes-editor__body editor-fields" inert={local.busy}>
+                <div class="nes-editor__body" inert={local.busy}>
                     {local.children}
                 </div>
                 <Show when={local.footer}>
@@ -30,7 +38,8 @@ function EditorDialog(props: EditorDialogProps): JSX.Element {
 }
 
 /** Editor sizing and composition are shared; persistence and dismissal stay with the owning flow. */
-interface EditorDialogProps extends Pick<PopoverProps, 'open' | 'onOpenChange' | 'closeOnBack' | 'returnFocus'> {
+interface EditorDialogProps
+    extends Pick<PopoverProps, 'open' | 'onOpenChange' | 'closeOnBack' | 'returnFocus' | 'mount'> {
     title: string;
     headerActions?: JSX.Element;
     footer?: JSX.Element;

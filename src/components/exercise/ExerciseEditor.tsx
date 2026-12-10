@@ -5,8 +5,7 @@ import type { ExerciseDefinition } from '../../domain/exercise.ts';
 import { generateExerciseId } from '../../domain/generateIds.ts';
 import { validateExercise } from '../../domain/validateExercise.ts';
 import type { ValidationIssue } from '../../domain/validation.ts';
-import { ConfirmDialog, DialogActions } from '../Controls/index.ts';
-import { EditorDialog } from '../EditorDialog.tsx';
+import { ConfirmDialog, DialogActions, EditorDialog } from '../Controls/index.ts';
 import { ExerciseForm } from './ExerciseForm.tsx';
 
 /** Keep the full exercise form over its library, with immediate existing edits and explicit creation. */

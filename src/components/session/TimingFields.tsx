@@ -1,8 +1,7 @@
-import { exerciseCopy } from '../../copy/exercise.ts';
 import { type JSX, Show } from 'solid-js';
+import { exerciseCopy } from '../../copy/exercise.ts';
 import { effectiveTiming, normalizeSetTiming, type TrackingTiming } from '../../domain/trackingTiming.ts';
-import { Spinner } from '../Controls/index.ts';
-import { FieldRow } from '../FieldRow.tsx';
+import { FieldRow, Spinner } from '../Controls/index.ts';
 
 /** Show effective exercise defaults without writing them; sparse set edits store only differences. */
 function TimingFields(props: TimingFieldsProps): JSX.Element {

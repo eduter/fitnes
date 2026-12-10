@@ -1,10 +1,9 @@
 import type { JSX } from 'solid-js';
 import { exerciseCopy } from '../../copy/exercise.ts';
-import type { ExerciseDefinition, ExecutionMode, LoadOption, MeasurementType } from '../../domain/exercise.ts';
+import type { ExecutionMode, ExerciseDefinition, LoadOption, MeasurementType } from '../../domain/exercise.ts';
 import type { ValidationIssue } from '../../domain/validation.ts';
-import { MultiPicker, SectionHeading } from '../Controls/index.ts';
+import { IdentityFields, MultiPicker, SectionHeading } from '../Controls/index.ts';
 import { SelectField } from '../fields.tsx';
-import { IdentityFields } from '../IdentityFields.tsx';
 import { TimingFields } from '../session/TimingFields.tsx';
 import { ValidationErrors } from '../ValidationErrors.tsx';
 
