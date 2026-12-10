@@ -3,12 +3,12 @@ import {
     Button,
     ConfirmDialog,
     DateSpinner,
+    EditorDialog,
+    FieldRow,
+    IdentityFields,
     MultiPicker,
     PagedWindow,
-    Popover,
     Spinner,
-    TextArea,
-    TextInput,
 } from '../components/Controls/index.ts';
 import { todayDate } from '../components/DateSpinner/date.ts';
 import { DialogActions } from '../components/DialogActions.tsx';
@@ -38,7 +38,7 @@ function WorkoutExample(props: ExampleProps): JSX.Element {
     let overview: HTMLDivElement | undefined;
     onMount(() => {
         const observer = new ResizeObserver(() =>
-            setPageSize(Math.max(1, Math.floor(((overview?.clientHeight ?? 202) - 40) / 54)))
+            setPageSize(Math.max(1, Math.floor(((overview?.clientHeight ?? 202) - 40) / 96)))
         );
         if (overview) {
             observer.observe(overview);
@@ -117,66 +117,57 @@ function WorkoutExample(props: ExampleProps): JSX.Element {
                     </Show>
                 </PagedWindow>
             </div>
-            <Popover
+            <EditorDialog
                 open={editorOpen()}
                 onOpenChange={setEditorOpen}
-                label="Edit exercise"
+                title="Edit exercise"
                 mount={props.mount}
-                anchor={() => action}
                 returnFocus={() => action}
-                class="example-editor"
+                footer={<DialogActions kind="end" onConfirm={() => setEditorOpen(false)} />}
             >
                 <Show when={selected()}>
                     {(item) => (
                         <>
-                            <div class="example-edit-fields">
-                                <TextInput
-                                    label="Name"
-                                    value={item().name}
-                                    onInput={(event) => patch({ name: event.currentTarget.value })}
-                                />
-                                <div class="example-quantities">
-                                    <Spinner
-                                        label="Sets"
-                                        value={item().sets}
-                                        onChange={(sets) => patch({ sets })}
-                                        popoverMount={props.mount}
-                                    />
-                                    <Spinner
-                                        label="Reps"
-                                        value={item().reps}
-                                        onChange={(reps) => patch({ reps })}
-                                        popoverMount={props.mount}
-                                    />
-                                    <Spinner
-                                        label="kg"
-                                        value={item().weight}
-                                        onChange={(weight) => patch({ weight })}
-                                        step={2.5}
-                                        integerDigits={3}
-                                        fractionDigits={1}
-                                        popoverMount={props.mount}
-                                    />
-                                </div>
-                                <MultiPicker
-                                    label="Measures"
-                                    values={item().measurements}
-                                    onChange={(measurements) => patch({ measurements })}
-                                    options={measurementOptions}
+                            <IdentityFields
+                                name={item().name}
+                                description={item().notes}
+                                onNameChange={(name) => patch({ name })}
+                                onDescriptionChange={(notes) => patch({ notes })}
+                            />
+                            <FieldRow>
+                                <Spinner
+                                    label="Sets"
+                                    value={item().sets}
+                                    onChange={(sets) => patch({ sets })}
                                     popoverMount={props.mount}
                                 />
-                                <TextArea
-                                    label="Notes"
-                                    rows={2}
-                                    value={item().notes}
-                                    onChange={(notes) => patch({ notes })}
+                                <Spinner
+                                    label="Reps"
+                                    value={item().reps}
+                                    onChange={(reps) => patch({ reps })}
+                                    popoverMount={props.mount}
                                 />
-                            </div>
-                            <DialogActions kind="end" onConfirm={() => setEditorOpen(false)} />
+                                <Spinner
+                                    label="kg"
+                                    value={item().weight}
+                                    onChange={(weight) => patch({ weight })}
+                                    step={2.5}
+                                    integerDigits={3}
+                                    fractionDigits={1}
+                                    popoverMount={props.mount}
+                                />
+                            </FieldRow>
+                            <MultiPicker
+                                label="Measures"
+                                values={item().measurements}
+                                onChange={(measurements) => patch({ measurements })}
+                                options={measurementOptions}
+                                popoverMount={props.mount}
+                            />
                         </>
                     )}
                 </Show>
-            </Popover>
+            </EditorDialog>
             <ConfirmDialog
                 open={deleting() !== undefined}
                 onOpenChange={(open) => {

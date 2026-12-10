@@ -1,6 +1,10 @@
 import { createSignal, type JSX, Show } from 'solid-js';
 import { useAppData } from '../../app/AppData.tsx';
-import { createWorkoutTemplate, refreshTemplateExercises } from '../../domain/createWorkoutTemplate.ts';
+import {
+    createWorkoutTemplate,
+    refreshTemplateExercises,
+    snapshotReferencedExercises,
+} from '../../domain/createWorkoutTemplate.ts';
 import { defaultPrescription } from '../../domain/defaultPrescription.ts';
 import type { ExerciseDefinition } from '../../domain/exercise.ts';
 import { generatePlannedSetId, generateSequenceEntryId } from '../../domain/generateIds.ts';
@@ -15,13 +19,13 @@ import {
     ConfirmDialog,
     DialogActions,
     DialogTitle,
+    EditorDialog,
+    IdentityFields,
     MoveButton,
     OptionPicker,
     Popover,
-    SectionHeading,
     Spinner,
 } from '../Controls/index.ts';
-import { TextAreaField, TextField } from '../fields.tsx';
 import { PagedList } from '../PagedList.tsx';
 import { PrescriptionFields } from '../prescription/PrescriptionFields.tsx';
 import { TimingFields } from '../session/TimingFields.tsx';
@@ -38,7 +42,11 @@ interface TemplateFormProps {
     onDuplicate?: () => void;
     onDelete?: () => void;
     duplicating?: boolean;
-    onEnd?: () => void;
+    open: boolean;
+    creating: boolean;
+    busy?: boolean;
+    onClose: () => void;
+    onCreate: () => void;
 }
 
 /** Edit a template's metadata, planned sets, and execution sequence. */
@@ -46,7 +54,6 @@ function TemplateForm(props: TemplateFormProps): JSX.Element {
     const app = useAppData();
     const [editing, setEditing] = createSignal<string>();
     const [editorOpen, setEditorOpen] = createSignal(false);
-    const [metadataOpen, setMetadataOpen] = createSignal(false);
     const [deleting, setDeleting] = createSignal<number>();
     const [moreOpen, setMoreOpen] = createSignal(false);
     const [restEditing, setRestEditing] = createSignal<string>();
@@ -86,6 +93,11 @@ function TemplateForm(props: TemplateFormProps): JSX.Element {
             {
                 ...props.value,
                 ...overrides,
+                exercises: snapshotReferencedExercises(
+                    overrides.sets ?? props.value.sets,
+                    props.catalog,
+                    existingSnapshots
+                ),
                 description: overrides.description ?? props.value.description,
             },
             result.errors
@@ -196,11 +208,11 @@ function TemplateForm(props: TemplateFormProps): JSX.Element {
     function MetadataFields(): JSX.Element {
         return (
             <>
-                <TextField label="Name" value={props.value.name} required onChange={(name) => rebuild({ name })} />
-                <TextAreaField
-                    label="Description"
-                    value={props.value.description ?? ''}
-                    onChange={(description) => rebuild({ description })}
+                <IdentityFields
+                    name={props.value.name}
+                    description={props.value.description}
+                    onNameChange={(name) => rebuild({ name })}
+                    onDescriptionChange={(description) => rebuild({ description })}
                 />
                 <OptionPicker
                     label="Auto-advance"
@@ -217,20 +229,9 @@ function TemplateForm(props: TemplateFormProps): JSX.Element {
     }
 
     function ExerciseList(): JSX.Element {
-        const inDialog = () => !!props.onEnd;
         return (
-            <div class="template-form" classList={{ 'template-form--dialog': inDialog() }}>
+            <div class="template-form template-form--dialog">
                 <div class="button-row">
-                    <Show when={!inDialog()}>
-                        <Button
-                            onPress={(event) => {
-                                trigger = event.currentTarget;
-                                setMetadataOpen(true);
-                            }}
-                        >
-                            Details
-                        </Button>
-                    </Show>
                     <AddSetControl catalog={props.catalog} onAdd={addSet} />
                     <Button
                         onPress={() =>
@@ -241,24 +242,14 @@ function TemplateForm(props: TemplateFormProps): JSX.Element {
                     >
                         Add rest
                     </Button>
-                    <Show when={!inDialog()}>
-                        <Button onPress={showMore}>More</Button>
-                    </Show>
                 </div>
                 <ValidationErrors errors={props.errors} />
-                <Show when={!inDialog()}>
-                    <SectionHeading>Sequence</SectionHeading>
-                </Show>
                 <PagedList
-                    label={`${inDialog() ? 'Workout exercises' : 'Sets'} in ${props.value.id}`}
+                    label={`Workout exercises in ${props.value.id}`}
                     items={props.value.sequence.map((entry) => entry.id)}
-                    rowHeight={inDialog() ? 56 : 64}
+                    rowHeight={56}
                     empty="No sets. Add an exercise to begin."
-                    dialogActions={
-                        inDialog() && (
-                            <DialogActions kind="end" pressOnClick onConfirm={() => setExercisesOpen(false)} />
-                        )
-                    }
+                    dialogActions={<DialogActions kind="end" onConfirm={() => setExercisesOpen(false)} />}
                 >
                     {(id) => {
                         const entry = () => props.value.sequence.find((item) => item.id === id);
@@ -268,16 +259,13 @@ function TemplateForm(props: TemplateFormProps): JSX.Element {
                             props.value.exercises.find((candidate) => candidate.id === set()?.exerciseId);
                         return (
                             <article
-                                classList={{ 'template-set--indented': inDialog() }}
+                                class="template-set--indented"
                                 aria-label={`${entry()?.restSeconds !== undefined ? 'Rest' : 'Set'} ${index() + 1}`}
                             >
-                                <Show when={inDialog()}>
-                                    <span class="template-set__number" aria-hidden="true">
-                                        {index() + 1}.
-                                    </span>
-                                </Show>
+                                <span class="template-set__number" aria-hidden="true">
+                                    {index() + 1}.
+                                </span>
                                 <p>
-                                    <Show when={!inDialog()}>{index() + 1}. </Show>
                                     {entry()?.restSeconds !== undefined
                                         ? `Rest ${entry()?.restSeconds}s`
                                         : (exercise()?.name ?? 'Unknown exercise')}
@@ -334,43 +322,53 @@ function TemplateForm(props: TemplateFormProps): JSX.Element {
 
     return (
         <>
-            <Show when={props.onEnd} fallback={<ExerciseList />}>
-                <div class="template-form editor-fields workout-edit-details">
-                    <header class="workout-edit-details__header">
-                        <DialogTitle>Edit workout</DialogTitle>
+            <EditorDialog
+                open={props.open}
+                busy={props.busy}
+                title={props.creating ? 'Create workout' : 'Edit workout'}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        props.onClose();
+                    }
+                }}
+                closeOnBack={false}
+                headerActions={
+                    <Show when={!props.creating}>
                         <Button onPress={showMore} aria-haspopup="dialog">
                             More
                         </Button>
-                    </header>
-                    <MetadataFields />
-                    <WorkoutExerciseSummary
-                        value={props.value}
-                        catalog={props.catalog}
-                        unit={app.massUnit()}
-                        onPress={(event) => {
-                            summaryTrigger = event.currentTarget;
-                            setExercisesOpen(true);
-                        }}
+                    </Show>
+                }
+                footer={
+                    <DialogActions
+                        kind={props.creating ? 'create' : 'end'}
+                        disabled={props.busy}
+                        onConfirm={props.creating ? props.onCreate : props.onClose}
+                        onCancel={props.creating ? props.onClose : undefined}
                     />
-                    <ValidationErrors errors={props.errors} />
-                    <DialogActions kind="end" pressOnClick onConfirm={() => props.onEnd?.()} />
-                </div>
-                <Popover
-                    open={exercisesOpen()}
-                    onOpenChange={setExercisesOpen}
-                    label="Exercises"
-                    fullscreen
-                    height={128}
-                    framesPerStep={1}
-                    returnFocus={() => summaryTrigger}
-                    mount={document.getElementById('root') ?? undefined}
-                >
-                    <div class="workout-edit-dialog">
-                        <DialogTitle>Exercises</DialogTitle>
-                        <ExerciseList />
-                    </div>
-                </Popover>
-            </Show>
+                }
+            >
+                <MetadataFields />
+                <WorkoutExerciseSummary
+                    value={props.value}
+                    catalog={props.catalog}
+                    unit={app.massUnit()}
+                    onPress={(event) => {
+                        summaryTrigger = event.currentTarget;
+                        setExercisesOpen(true);
+                    }}
+                />
+                <ValidationErrors errors={props.errors} />
+            </EditorDialog>
+            <EditorDialog
+                open={exercisesOpen()}
+                onOpenChange={setExercisesOpen}
+                title="Exercises"
+                fullscreen
+                returnFocus={() => summaryTrigger}
+            >
+                <ExerciseList />
+            </EditorDialog>
             <Popover
                 open={restEditing() !== undefined}
                 onOpenChange={(open) => {
@@ -401,21 +399,6 @@ function TemplateForm(props: TemplateFormProps): JSX.Element {
                         popoverMount={document.getElementById('root') ?? undefined}
                     />
                     <DialogActions kind="end" onConfirm={() => setRestEditing(undefined)} />
-                </div>
-            </Popover>
-            <Popover
-                open={metadataOpen()}
-                onOpenChange={setMetadataOpen}
-                label="Workout details"
-                anchor={() => trigger}
-                returnFocus={() => trigger}
-                mount={document.getElementById('root') ?? undefined}
-            >
-                <div class="editor-fields">
-                    <DialogTitle>Workout details</DialogTitle>
-                    <MetadataFields />
-                    <ValidationErrors errors={props.errors} />
-                    <DialogActions kind="end" onConfirm={() => setMetadataOpen(false)} />
                 </div>
             </Popover>
             <Popover

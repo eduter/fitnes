@@ -7,6 +7,10 @@ function DraftGuard(props: DraftGuardProps): JSX.Element {
     const [open, setOpen] = createSignal(false);
     let retry: (() => void) | undefined;
     useBeforeLeave((event) => {
+        if (props.pending) {
+            event.preventDefault();
+            return;
+        }
         if (!props.dirty || event.defaultPrevented) {
             return;
         }
@@ -16,7 +20,7 @@ function DraftGuard(props: DraftGuardProps): JSX.Element {
     });
     onMount(() => {
         function beforeUnload(event: BeforeUnloadEvent): void {
-            if (props.dirty) {
+            if (props.dirty || props.pending) {
                 event.preventDefault();
                 event.returnValue = '';
             }
@@ -37,6 +41,8 @@ function DraftGuard(props: DraftGuardProps): JSX.Element {
 }
 interface DraftGuardProps {
     dirty: boolean;
+    /** Keep navigation inside the editor until its commit finishes. */
+    pending?: boolean;
 }
 
 export { DraftGuard };

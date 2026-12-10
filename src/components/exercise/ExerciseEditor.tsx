@@ -5,7 +5,7 @@ import type { ExerciseDefinition } from '../../domain/exercise.ts';
 import { generateExerciseId } from '../../domain/generateIds.ts';
 import { validateExercise } from '../../domain/validateExercise.ts';
 import type { ValidationIssue } from '../../domain/validation.ts';
-import { ConfirmDialog, DialogActions, DialogTitle, Popover } from '../Controls/index.ts';
+import { ConfirmDialog, DialogActions, EditorDialog } from '../Controls/index.ts';
 import { ExerciseForm } from './ExerciseForm.tsx';
 
 /** Keep the full exercise form over its library, with immediate existing edits and explicit creation. */
@@ -59,6 +59,9 @@ function ExerciseEditor(props: ExerciseEditorProps): JSX.Element {
     }
 
     async function close(): Promise<void> {
+        if (busy()) {
+            return;
+        }
         await pending;
         if (unsaved()) {
             setDiscarding(true);
@@ -85,30 +88,28 @@ function ExerciseEditor(props: ExerciseEditorProps): JSX.Element {
 
     return (
         <>
-            <DraftGuard dirty={props.open && unsaved()} />
-            <Popover
+            <DraftGuard dirty={props.open && unsaved()} pending={busy()} />
+            <EditorDialog
                 open={props.open}
+                busy={busy()}
                 onOpenChange={(open) => {
                     if (!open) {
                         void close();
                     }
                 }}
-                label={props.creating ? 'Create exercise' : 'Edit exercise'}
-                anchor={props.trigger}
+                title={props.creating ? 'Create exercise' : 'Edit exercise'}
                 returnFocus={props.trigger}
-                mount={document.getElementById('root') ?? undefined}
-            >
-                <div class="editor-fields">
-                    <DialogTitle>{props.creating ? 'Create exercise' : 'Edit exercise'}</DialogTitle>
-                    <ExerciseForm value={draft()} errors={errors()} onChange={edit} />
+                footer={
                     <DialogActions
                         kind={props.creating ? 'create' : 'end'}
                         disabled={busy()}
                         onConfirm={() => void (props.creating ? create() : close())}
-                        onCancel={props.creating ? () => props.onOpenChange(false) : undefined}
+                        onCancel={props.creating ? () => void close() : undefined}
                     />
-                </div>
-            </Popover>
+                }
+            >
+                <ExerciseForm value={draft()} errors={errors()} onChange={edit} />
+            </EditorDialog>
             <ConfirmDialog
                 open={discarding()}
                 onOpenChange={setDiscarding}

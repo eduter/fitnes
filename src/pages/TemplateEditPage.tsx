@@ -3,10 +3,8 @@ import { createEffect, createSignal, type JSX, Show } from 'solid-js';
 import { useAppData } from '../app/AppData.tsx';
 import { DraftGuard } from '../app/DraftGuard.tsx';
 import { useDataBarrier } from '../app/dataBarrier.ts';
-import { Button, ConfirmDialog, DialogActions, Popover } from '../components/Controls/index.ts';
-import { PageHeader } from '../components/PageHeader.tsx';
+import { ConfirmDialog } from '../components/Controls/index.ts';
 import { TemplateForm } from '../components/template/TemplateForm.tsx';
-import { ValidationErrors } from '../components/ValidationErrors.tsx';
 import { duplicateWorkoutTemplate } from '../domain/duplicateWorkoutTemplate.ts';
 import { generateWorkoutTemplateId } from '../domain/generateIds.ts';
 import type { ValidationIssue } from '../domain/validation.ts';
@@ -24,6 +22,7 @@ function TemplateEditPage(): JSX.Element {
     const isNew = () => params.id === undefined;
 
     const [discarded, setDiscarded] = createSignal(false);
+    const [creating, setCreating] = createSignal(false);
     const [confirming, setConfirming] = createSignal(false);
     const [draft, setDraft] = createSignal<WorkoutTemplate>(blankTemplate());
     const [errors, setErrors] = createSignal<ValidationIssue[]>([]);
@@ -80,7 +79,12 @@ function TemplateEditPage(): JSX.Element {
     }
 
     async function create(): Promise<void> {
+        if (creating()) {
+            return;
+        }
+        setCreating(true);
         const result = await app.saveTemplate(draft());
+        setCreating(false);
         if (!result.ok) {
             setErrors(result.errors);
             return;
@@ -122,58 +126,17 @@ function TemplateEditPage(): JSX.Element {
 
     const missing = () =>
         hydratedFor() !== undefined && !isNew() && !app.templates().some((template) => template.id === params.id);
-    const end = () => afterDialogHistorySettles(nav.toWorkoutsList);
-
-    function WorkoutForm(props: { onEnd?: () => void }): JSX.Element {
-        return (
-            <TemplateForm
-                onDuplicate={created() ? () => void duplicate() : undefined}
-                onDelete={created() ? () => setConfirming(true) : undefined}
-                duplicating={duplicating()}
-                value={draft()}
-                catalog={app.exercises()}
-                errors={errors()}
-                onChange={(next, nextErrors) => void persist(next, nextErrors)}
-                onEnd={props.onEnd}
-            />
-        );
-    }
-
-    function EditorPage(): JSX.Element {
-        return (
-            <section class="page">
-                <ValidationErrors errors={errors()} />
-                <PageHeader
-                    title={created() ? draft().name || 'Workout' : 'New workout'}
-                    actions={<Button onPress={() => nav.goBack()}>Back</Button>}
-                />
-                <Show
-                    when={!missing()}
-                    fallback={
-                        <p class="muted">
-                            Workout not found. <A href="/templates">Back to workouts</A>
-                        </p>
-                    }
-                >
-                    <WorkoutForm />
-                    <Show when={!created()}>
-                        <DialogActions
-                            kind="create"
-                            onConfirm={() => void create()}
-                            onCancel={() => {
-                                setDiscarded(true);
-                                nav.goBack();
-                            }}
-                        />
-                    </Show>
-                </Show>
-            </section>
-        );
+    function end(): void {
+        if (creating()) {
+            return;
+        }
+        afterDialogHistorySettles(nav.toWorkoutsList);
     }
 
     return (
         <>
             <DraftGuard
+                pending={creating()}
                 dirty={
                     !discarded() &&
                     (created()
@@ -191,23 +154,29 @@ function TemplateEditPage(): JSX.Element {
                 onConfirm={() => void remove()}
                 mount={document.getElementById('root') ?? undefined}
             />
-            <Show when={!isNew() && !missing()} fallback={<EditorPage />}>
-                <TemplateListPage />
-                <Popover
-                    open={hydratedFor() === routeKey() && created()}
-                    label="Edit workout"
-                    onOpenChange={(open) => {
-                        if (!open) {
-                            end();
-                        }
-                    }}
-                    closeOnBack={false}
-                    fitContent
-                    framesPerStep={1}
-                    mount={document.getElementById('root') ?? undefined}
-                >
-                    <WorkoutForm onEnd={end} />
-                </Popover>
+            <TemplateListPage />
+            <Show
+                when={!missing()}
+                fallback={
+                    <p class="muted">
+                        Workout not found. <A href="/templates">Back to workouts</A>
+                    </p>
+                }
+            >
+                <TemplateForm
+                    open={hydratedFor() === routeKey() && app.loadState() === 'ready'}
+                    creating={!created()}
+                    busy={creating()}
+                    onCreate={() => void create()}
+                    onClose={end}
+                    onDuplicate={created() ? () => void duplicate() : undefined}
+                    onDelete={created() ? () => setConfirming(true) : undefined}
+                    duplicating={duplicating()}
+                    value={draft()}
+                    catalog={app.exercises()}
+                    errors={errors()}
+                    onChange={(next, nextErrors) => void persist(next, nextErrors)}
+                />
             </Show>
         </>
     );

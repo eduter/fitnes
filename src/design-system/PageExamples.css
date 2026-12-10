@@ -5,6 +5,8 @@
     height: 16px;
 }
 .example-exercise {
+    box-sizing: border-box;
+    min-block-size: 96px;
     padding: 2px 8px 0;
 }
 .example-exercise p {
@@ -15,17 +17,11 @@
 }
 .example-actions {
     display: flex;
-    justify-content: space-between;
+    flex-direction: column;
 }
 .example-actions .nes-button {
     min-block-size: 20px;
     padding: 0;
-}
-
-.example-quantities {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 4px;
 }
 
 .example-weight > .nes-button {
@@ -42,18 +38,10 @@
     white-space: nowrap;
 }
 
-.example-editor .nes-popover__content > .nes-button {
-    min-block-size: 24px;
-}
-
 .example-workout {
     flex: 1;
     min-height: 0;
 }
 .example-workout > .nes-paged-window {
     height: 100%;
-}
-.example-edit-fields {
-    display: grid;
-    gap: 0;
 }

@@ -26,7 +26,8 @@ it('retains the exercise fields until the reverse closing animation finishes', a
     fireEvent.click(screen.getByRole('button', { name: 'End', exact: true }));
     expect(dialog.dataset.phase).toBe('closing');
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveProperty('value', 'Bench press');
-    expect(dialog.textContent).toContain('Notes');
+    expect(dialog.querySelector('.nes-editor__footer')).toBeTruthy();
+    expect(dialog.textContent).toContain('Description');
     fireEvent.animationEnd(dialog);
     expect(screen.queryByRole('dialog')).toBeNull();
     view.unmount();

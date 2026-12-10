@@ -1,9 +1,9 @@
 import type { JSX } from 'solid-js';
 import { exerciseCopy } from '../../copy/exercise.ts';
-import type { ExerciseDefinition, ExecutionMode, LoadOption, MeasurementType } from '../../domain/exercise.ts';
+import type { ExecutionMode, ExerciseDefinition, LoadOption, MeasurementType } from '../../domain/exercise.ts';
 import type { ValidationIssue } from '../../domain/validation.ts';
-import { MultiPicker, SectionHeading } from '../Controls/index.ts';
-import { SelectField, TextAreaField, TextField } from '../fields.tsx';
+import { IdentityFields, MultiPicker, SectionHeading } from '../Controls/index.ts';
+import { SelectField } from '../fields.tsx';
 import { TimingFields } from '../session/TimingFields.tsx';
 import { ValidationErrors } from '../ValidationErrors.tsx';
 
@@ -18,7 +18,12 @@ function ExerciseForm(props: ExerciseFormProps): JSX.Element {
     }
     return (
         <div class="editor-fields">
-            <TextField label="Name" value={props.value.name} required onChange={(name) => patch({ name })} />
+            <IdentityFields
+                name={props.value.name}
+                description={props.value.description}
+                onNameChange={(name) => patch({ name })}
+                onDescriptionChange={(description) => patch({ description })}
+            />
             <SectionHeading>Tracking options</SectionHeading>
             <MultiPicker
                 label={exerciseCopy.sides}
@@ -52,11 +57,10 @@ function ExerciseForm(props: ExerciseFormProps): JSX.Element {
                 onChange={(kind) => patch({ load: { kind } as LoadOption })}
             />
             <SectionHeading>Timing defaults</SectionHeading>
-            <TimingFields value={props.value.timing} onChange={(timing) => patch({ timing })} />
-            <TextAreaField
-                label="Description"
-                value={props.value.description ?? ''}
-                onChange={(description) => patch({ description })}
+            <TimingFields
+                value={props.value.timing}
+                paced={props.value.measurements.includes('repetitions')}
+                onChange={(timing) => patch({ timing })}
             />
             <ValidationErrors errors={props.errors} />
         </div>

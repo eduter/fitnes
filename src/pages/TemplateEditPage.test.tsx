@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@solidjs/te
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AppDataProvider } from '../app/AppData.tsx';
 import { db } from '../db/database.ts';
+import * as repository from '../db/repository.ts';
 import { importDatabase } from '../db/repository.ts';
 import { generatePlannedSetId, generateSequenceEntryId } from '../domain/generateIds.ts';
 import { previewData } from '../preview/seedPreview.ts';
@@ -16,6 +17,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
     cleanup();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     await waitFor(() => expect(window.history.state?.fitnesDialog).toBeUndefined());
 });
@@ -26,6 +28,7 @@ function renderWorkout(url = '/templates/preview-strength') {
     return render(() => (
         <MemoryRouter history={history} root={(props) => <AppDataProvider>{props.children}</AppDataProvider>}>
             <Route path="/templates" component={TemplateListPage} />
+            <Route path="/templates/new" component={TemplateEditPage} />
             <Route path="/templates/:id" component={TemplateEditPage} />
         </MemoryRouter>
     ));
@@ -340,4 +343,79 @@ it('closes a nested chooser on Back, then the set dialog beneath it', async () =
     fireEvent.animationEnd(exercises);
     expect(screen.getByRole('dialog', { name: 'Edit workout' })).toBeTruthy();
     expect(await db.templates.get('preview-strength')).toEqual(before);
+});
+
+it('creates through the summary editor without persisting the composite draft early', async () => {
+    renderWorkout('/templates/new');
+    const count = await db.templates.count();
+    const editor = await screen.findByRole('dialog', { name: 'Create workout' });
+    fireEvent.animationEnd(editor);
+    expect(within(editor).queryByRole('button', { name: 'Details' })).toBeNull();
+    fireEvent.input(within(editor).getByRole('textbox', { name: 'Name' }), { target: { value: 'New routine' } });
+    fireEvent.input(within(editor).getByRole('textbox', { name: 'Description' }), { target: { value: 'My notes' } });
+    const exercises = await openExercises(editor);
+    fireEvent.click(within(exercises).getByRole('button', { name: 'Add', exact: true }));
+    const add = await screen.findByRole('dialog', { name: 'Add set' });
+    fireEvent.animationEnd(add);
+    fireEvent.click(within(add).getByRole('button', { name: 'Add', exact: true }));
+    fireEvent.animationEnd(add);
+    fireEvent.click(within(exercises).getByRole('button', { name: 'End' }));
+    fireEvent.animationEnd(exercises);
+    expect(within(editor).getByRole('button', { name: 'Edit exercises' }).textContent).toContain('1x');
+    expect(await db.templates.count()).toBe(count);
+    fireEvent.click(within(editor).getByRole('button', { name: 'Create', exact: true }));
+    await waitFor(async () => {
+        const saved = (await db.templates.toArray()).find((value) => value.name === 'New routine');
+        expect(saved?.description).toBe('My notes');
+        expect(saved?.sets).toHaveLength(1);
+    });
+    const savedEditor = await screen.findByRole('dialog', { name: 'Edit workout' });
+    fireEvent.animationEnd(savedEditor);
+    expect(within(savedEditor).getByRole('button', { name: 'End' })).toBeTruthy();
+});
+
+it('retains exercise snapshots while an unnamed workout draft is invalid', async () => {
+    renderWorkout('/templates/new');
+    const editor = await screen.findByRole('dialog', { name: 'Create workout' });
+    fireEvent.animationEnd(editor);
+    const exercises = await openExercises(editor);
+    fireEvent.click(within(exercises).getByRole('button', { name: 'Add', exact: true }));
+    const add = await screen.findByRole('dialog', { name: 'Add set' });
+    fireEvent.animationEnd(add);
+    fireEvent.click(within(add).getByRole('button', { name: 'Add', exact: true }));
+    fireEvent.animationEnd(add);
+    const first = within(exercises).getByRole('article', { name: 'Set 1', exact: true });
+    expect(first.textContent).not.toContain('Unknown exercise');
+    fireEvent.click(within(first).getByRole('button', { name: 'Edit', exact: true }));
+    const setEditor = await screen.findByRole('dialog', { name: 'Edit planned set' });
+    fireEvent.animationEnd(setEditor);
+    expect(within(setEditor).getByRole('button', { name: /Increase Prep/ })).toBeTruthy();
+});
+
+it('keeps the workout open during creation when Escape or outside dismissal is attempted', async () => {
+    renderWorkout('/templates/new');
+    const editor = await screen.findByRole('dialog', { name: 'Create workout' });
+    fireEvent.animationEnd(editor);
+    fireEvent.input(within(editor).getByRole('textbox', { name: 'Name' }), { target: { value: 'Slow workout' } });
+    const original = repository.putTemplate;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    const write = vi.spyOn(repository, 'putTemplate').mockImplementation(async (...args) => {
+        await held;
+        return original(...args);
+    });
+    fireEvent.click(within(editor).getByRole('button', { name: 'Create', exact: true }));
+    await waitFor(() => expect(write).toHaveBeenCalledOnce());
+    fireEvent.keyDown(editor, { key: 'Escape' });
+    const outside = new MouseEvent('pointerdown', { bubbles: true, button: 0 });
+    Object.defineProperty(outside, 'isPrimary', { value: true });
+    fireEvent(document.body, outside);
+    expect(screen.queryByRole('dialog', { name: 'Discard unsaved changes?' })).toBeNull();
+    expect(within(editor).getByRole('button', { name: 'Create', exact: true }).hasAttribute('disabled')).toBe(true);
+    release();
+    const saved = await screen.findByRole('dialog', { name: 'Edit workout' });
+    fireEvent.animationEnd(saved);
+    expect(within(saved).getByRole('textbox', { name: 'Name' })).toHaveProperty('value', 'Slow workout');
 });

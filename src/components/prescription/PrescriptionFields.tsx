@@ -1,4 +1,4 @@
-import { Show, type JSX } from 'solid-js';
+import { type JSX, Show } from 'solid-js';
 import { useAppData } from '../../app/AppData.tsx';
 import { exerciseCopy, setSidesCopy } from '../../copy/exercise.ts';
 import { latestBodyweightAtOrBefore } from '../../domain/bodyweight.ts';
@@ -11,6 +11,7 @@ import {
 } from '../../domain/exercise.ts';
 import type { MeasurementValue, SetPrescription } from '../../domain/prescription.ts';
 import { totalLoad } from '../../domain/session.ts';
+import { FieldRow } from '../Controls/index.ts';
 import { NumberField, SelectField } from '../fields.tsx';
 import './PrescriptionFields.css';
 
@@ -98,13 +99,12 @@ function PrescriptionFields(props: PrescriptionFieldsProps): JSX.Element {
                     onChange={(value) => setMeasurement(value as MeasurementType)}
                 />
             </Show>
-            <div class="set-fields-row" classList={{ 'set-fields-row--with-load': hasAddedLoad() }}>
+            <FieldRow classList={{ 'set-fields-row--with-load': hasAddedLoad() }}>
                 <Show
                     when={repetitions()}
                     fallback={
                         <NumberField
                             label={perSide() ? 'Secs/side' : exerciseCopy.units.duration}
-                            trimLeadingZeroes
                             min={0.1}
                             value={
                                 props.value.measurement.measurement === 'duration'
@@ -117,7 +117,6 @@ function PrescriptionFields(props: PrescriptionFieldsProps): JSX.Element {
                 >
                     <NumberField
                         label={perSide() ? 'Reps/side' : exerciseCopy.units.repetitions}
-                        trimLeadingZeroes
                         min={1}
                         step={1}
                         value={props.value.measurement.measurement === 'repetitions' ? props.value.measurement.reps : 8}
@@ -127,7 +126,6 @@ function PrescriptionFields(props: PrescriptionFieldsProps): JSX.Element {
                 <Show when={hasAddedLoad()}>
                     <NumberField
                         label={`Add. load (${app.massUnit()})`}
-                        trimLeadingZeroes
                         min={-999.99}
                         value={
                             props.value.load.kind === 'external' || props.value.load.kind === 'bodyweightExternal'
@@ -143,7 +141,7 @@ function PrescriptionFields(props: PrescriptionFieldsProps): JSX.Element {
                         }}
                     />
                 </Show>
-            </div>
+            </FieldRow>
             <Show when={repetitions() && hasAddedLoad()}>
                 <output class="set-estimate" aria-live="polite">
                     <span>Est. 1RM equivalent</span>

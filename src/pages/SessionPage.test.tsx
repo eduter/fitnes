@@ -188,7 +188,7 @@ it('keeps guided edits in Review and uses newer Review edits when returning to T
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Bent-over row set 1' }));
     const dialog = await screen.findByRole('dialog', { name: 'Edit Bent-over row set 1' });
     fireEvent.animationEnd(dialog);
-    expect(within(dialog).getByRole('button', { name: 'reps: 003. Edit number' })).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: 'reps: 3. Edit number' })).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Increase reps' }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'End', exact: true }));
     fireEvent.animationEnd(dialog);

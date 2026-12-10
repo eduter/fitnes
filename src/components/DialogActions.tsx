@@ -18,16 +18,11 @@ function DialogActions(props: DialogActionsProps): JSX.Element {
     return (
         <div class="nes-dialog-actions">
             <Show when={props.onCancel}>
-                <Button disabled={props.disabled} onPress={() => props.onCancel?.()}>
+                <Button disabled={props.disabled} pressOnClick onPress={() => props.onCancel?.()}>
                     {props.kind === 'confirm' ? dialogActionCopy.decline : dialogActionCopy.cancel}
                 </Button>
             </Show>
-            <Button
-                classList={{ 'nes-dialog-actions__touch-end': props.kind === 'end' && !!props.pressOnClick }}
-                disabled={props.disabled || props.confirmDisabled}
-                onPress={props.onConfirm}
-                pressOnClick={props.pressOnClick}
-            >
+            <Button disabled={props.disabled || props.confirmDisabled} onPress={props.onConfirm} pressOnClick>
                 {dialogActionCopy[props.kind]}
             </Button>
         </div>
@@ -41,8 +36,6 @@ interface DialogActionsProps {
     onCancel?: () => void;
     disabled?: boolean;
     confirmDisabled?: boolean;
-    /** Complete the press before closing a route-backed window above other controls. */
-    pressOnClick?: boolean;
 }
 
 export type { DialogActionsProps };

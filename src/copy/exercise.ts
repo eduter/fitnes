@@ -14,7 +14,7 @@ const exerciseCopy = {
         external: 'Added weight',
         bodyweightExternal: 'Bodyweight + added weight',
     } satisfies Record<LoadOption['kind'], string>,
-    timing: { prepSeconds: 'Prep time (s)', secondsPerRep: 'Rep duration (s)' },
+    timing: { prepSeconds: 'Prep (s)', secondsPerRep: 'Rep time (s)' },
 };
 
 /** Planned sets describe how the chosen target is performed. */

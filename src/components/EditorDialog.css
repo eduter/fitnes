@@ -1,0 +1,45 @@
+.nes-editor {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-block-size: var(--nes-popover-content-limit, none);
+    min-block-size: 0;
+}
+.nes-editor--fullscreen {
+    block-size: 100%;
+}
+.nes-editor__header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.nes-editor__header > .nes-dialog-title {
+    font-size: 32px;
+    line-height: 32px;
+    text-transform: none;
+    overflow-wrap: anywhere;
+}
+.nes-editor__header > .nes-button {
+    align-self: center;
+}
+.nes-editor__body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-block-size: 0;
+    overflow-y: auto;
+}
+.nes-editor__body > * {
+    flex-shrink: 0;
+}
+.nes-editor--fullscreen > .nes-editor__body {
+    flex: 1;
+}
+.nes-editor__footer {
+    flex: none;
+}
+.nes-editor__footer > .nes-dialog-actions {
+    margin-block-start: 0;
+}

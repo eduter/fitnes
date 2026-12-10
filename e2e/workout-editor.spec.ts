@@ -1,5 +1,5 @@
-import { expect, type Locator, type Page, test } from '@playwright/test';
-import { previewData } from '../src/preview/seedPreview.ts';
+import { expect, test } from '@playwright/test';
+import { importWorkouts, openDialog, tapCorner } from './editor-helpers.ts';
 import { workoutEditorPreviewId } from '../src/preview/workoutEditorSample.ts';
 
 test.use({ hasTouch: true, isMobile: true, deviceScaleFactor: 3, serviceWorkers: 'block' });
@@ -103,7 +103,7 @@ test('keeps paired set fields and their legends on one line at the native NES wi
     await expect(editor.getByRole('heading', { name: 'Wrist curl' })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
 
-    const rows = await editor.locator('.set-fields-row').evaluateAll((fields) =>
+    const rows = await editor.locator('.nes-field-row').evaluateAll((fields) =>
         fields.map((row) =>
             [...row.querySelectorAll('fieldset')].map((field) => ({
                 top: field.getBoundingClientRect().top,
@@ -118,35 +118,3 @@ test('keeps paired set fields and their legends on one line at the native NES wi
         expect(row.map((field) => field.legendHeight)).toEqual([16, 16]);
     }
 });
-
-async function importWorkouts(page: Page): Promise<void> {
-    await page.goto('/data');
-    await page.locator('input[type="file"]').setInputFiles({
-        name: 'workout.json',
-        mimeType: 'application/json',
-        buffer: Buffer.from(JSON.stringify(previewData(Date.now(), true))),
-    });
-    await expect(page.getByText(/^Loaded workout.json/)).toBeVisible();
-    await page.getByRole('button', { name: 'Replace all local data' }).locator('.nes-button__label').tap();
-    const confirmation = openDialog(page, /^Replace ALL local data/);
-    await confirmation.getByRole('button', { name: 'Yes' }).locator('.nes-button__label').tap();
-    await expect(page.getByText(/^Replaced local data/)).toBeVisible();
-}
-
-function openDialog(page: Page, name: string | RegExp): Locator {
-    return page.getByRole('dialog', { name, exact: true }).and(page.locator('[data-phase="open"]'));
-}
-
-/** Use the actual hit-tested area away from the visible glyph or text. */
-async function tapCorner(page: Page, button: Locator): Promise<void> {
-    await expect(button).toBeEnabled();
-    const bounds = await button.boundingBox();
-    if (!bounds) {
-        throw new Error('The footer button has no visible bounds');
-    }
-    const point = { x: bounds.x + bounds.width * 0.2, y: bounds.y + bounds.height * 0.2 };
-    expect(await button.evaluate((target, { x, y }) => target.contains(document.elementFromPoint(x, y)), point)).toBe(
-        true
-    );
-    await page.touchscreen.tap(point.x, point.y);
-}
